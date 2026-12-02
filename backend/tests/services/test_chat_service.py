@@ -1,34 +1,15 @@
 """Tests for chat service."""
 
 import pytest
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.pool import StaticPool
-from app.database import Base
 from app.models.chat import ChatSession, ChatMessage
 from app.services.chat import ChatService
 from app.schemas.chat import ChatSessionCreate
 
 
-@pytest.fixture
-async def async_session():
-    """Create in-memory database session."""
-    engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    async_session_local = AsyncSession(engine, expire_on_commit=False)
-    yield async_session_local
-    await async_session_local.close()
-
-
 @pytest.mark.asyncio
-async def test_create_session(async_session):
+async def test_create_session(test_session):
     """Test creating chat session."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
     data = ChatSessionCreate(title="Test Session", context="Python")
     session = await service.create_session(
         tenant_id=1, user_id=1, data=data
@@ -39,9 +20,9 @@ async def test_create_session(async_session):
 
 
 @pytest.mark.asyncio
-async def test_add_message(async_session):
+async def test_add_message(test_session):
     """Test adding message to session."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
     data = ChatSessionCreate(title="Test", context="Test")
     session = await service.create_session(tenant_id=1, user_id=1, data=data)
 
@@ -58,9 +39,9 @@ async def test_add_message(async_session):
 
 
 @pytest.mark.asyncio
-async def test_get_completion(async_session):
+async def test_get_completion(test_session):
     """Test getting AI completion."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
     data = ChatSessionCreate(title="Test", context="Python Basics")
     session = await service.create_session(tenant_id=1, user_id=1, data=data)
 
@@ -76,9 +57,9 @@ async def test_get_completion(async_session):
 
 
 @pytest.mark.asyncio
-async def test_get_completion_with_rag(async_session):
+async def test_get_completion_with_rag(test_session):
     """Test getting completion with RAG context."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
     data = ChatSessionCreate(title="Test", context="Machine Learning")
     session = await service.create_session(tenant_id=1, user_id=1, data=data)
 
@@ -95,9 +76,9 @@ async def test_get_completion_with_rag(async_session):
 
 
 @pytest.mark.asyncio
-async def test_get_session_history(async_session):
+async def test_get_session_history(test_session):
     """Test getting session history."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
     data = ChatSessionCreate(title="Test", context="Test")
     session = await service.create_session(tenant_id=1, user_id=1, data=data)
 
@@ -117,9 +98,9 @@ async def test_get_session_history(async_session):
 
 
 @pytest.mark.asyncio
-async def test_close_session(async_session):
+async def test_close_session(test_session):
     """Test closing session."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
     data = ChatSessionCreate(title="Test", context="Test")
     session = await service.create_session(tenant_id=1, user_id=1, data=data)
 
@@ -131,9 +112,9 @@ async def test_close_session(async_session):
 
 
 @pytest.mark.asyncio
-async def test_get_user_sessions(async_session):
+async def test_get_user_sessions(test_session):
     """Test getting user sessions."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
 
     for i in range(3):
         data = ChatSessionCreate(title=f"Session {i}", context="Test")
@@ -146,9 +127,9 @@ async def test_get_user_sessions(async_session):
 
 
 @pytest.mark.asyncio
-async def test_get_session_stats(async_session):
+async def test_get_session_stats(test_session):
     """Test getting session statistics."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
     data = ChatSessionCreate(title="Test", context="Test")
     session = await service.create_session(tenant_id=1, user_id=1, data=data)
 
@@ -169,9 +150,9 @@ async def test_get_session_stats(async_session):
 
 
 @pytest.mark.asyncio
-async def test_delete_session(async_session):
+async def test_delete_session(test_session):
     """Test deleting session."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
     data = ChatSessionCreate(title="Test", context="Test")
     session = await service.create_session(tenant_id=1, user_id=1, data=data)
 
@@ -183,7 +164,7 @@ async def test_delete_session(async_session):
 
 
 @pytest.mark.asyncio
-async def test_simulate_claude_completion_without_context(async_session):
+async def test_simulate_claude_completion_without_context(test_session):
     """Test simulating Claude response without context."""
     response = ChatService._simulate_claude_completion(
         "conversation", None, None, 0.7
@@ -193,7 +174,7 @@ async def test_simulate_claude_completion_without_context(async_session):
 
 
 @pytest.mark.asyncio
-async def test_simulate_claude_completion_with_context(async_session):
+async def test_simulate_claude_completion_with_context(test_session):
     """Test simulating Claude response with context."""
     response = ChatService._simulate_claude_completion(
         "conversation", "Python Learning", None, 0.7
@@ -203,7 +184,7 @@ async def test_simulate_claude_completion_with_context(async_session):
 
 
 @pytest.mark.asyncio
-async def test_simulate_claude_completion_with_rag(async_session):
+async def test_simulate_claude_completion_with_rag(test_session):
     """Test simulating Claude response with RAG."""
     rag_context = [
         {"document_id": 1, "content": "Document 1"},
@@ -217,7 +198,7 @@ async def test_simulate_claude_completion_with_rag(async_session):
 
 
 @pytest.mark.asyncio
-async def test_build_rag_context_with_context(async_session):
+async def test_build_rag_context_with_context(test_session):
     """Test building RAG context."""
     rag = ChatService._build_rag_context("Machine Learning")
     assert rag is not None
@@ -226,16 +207,16 @@ async def test_build_rag_context_with_context(async_session):
 
 
 @pytest.mark.asyncio
-async def test_build_rag_context_without_context(async_session):
+async def test_build_rag_context_without_context(test_session):
     """Test building RAG context without context."""
     rag = ChatService._build_rag_context(None)
     assert rag is None
 
 
 @pytest.mark.asyncio
-async def test_message_count_tracking(async_session):
+async def test_message_count_tracking(test_session):
     """Test message count is tracked correctly."""
-    service = ChatService(async_session)
+    service = ChatService(test_session)
     data = ChatSessionCreate(title="Test", context="Test")
     session = await service.create_session(tenant_id=1, user_id=1, data=data)
 
@@ -265,18 +246,31 @@ async def test_message_count_tracking(async_session):
 
 
 @pytest.mark.asyncio
-async def test_multi_tenant_isolation(async_session):
+async def test_multi_tenant_isolation(test_session):
     """Test multi-tenant isolation in service."""
-    service = ChatService(async_session)
+    from app.models.organization import Tenant
+
+    # Create tenant 2 for multi-tenant test
+    tenant2 = Tenant(
+        organization_id=1,
+        name="Test Tenant 2",
+        slug="test-tenant-2",
+        is_active=True,
+    )
+    test_session.add(tenant2)
+    await test_session.flush()
+    tenant2_id = tenant2.id
+
+    service = ChatService(test_session)
 
     t1_data = ChatSessionCreate(title="T1", context="Tenant1")
     t2_data = ChatSessionCreate(title="T2", context="Tenant2")
 
     t1_session = await service.create_session(tenant_id=1, user_id=1, data=t1_data)
-    t2_session = await service.create_session(tenant_id=2, user_id=1, data=t2_data)
+    t2_session = await service.create_session(tenant_id=tenant2_id, user_id=1, data=t2_data)
 
     t1_sessions = await service.get_user_sessions(user_id=1, tenant_id=1)
-    t2_sessions = await service.get_user_sessions(user_id=1, tenant_id=2)
+    t2_sessions = await service.get_user_sessions(user_id=1, tenant_id=tenant2_id)
 
     assert len(t1_sessions) == 1
     assert len(t2_sessions) == 1

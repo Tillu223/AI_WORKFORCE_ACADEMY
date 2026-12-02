@@ -24,10 +24,14 @@ class BaseRepository(Generic[T]):
         await self.session.refresh(db_obj)
         return db_obj
 
-    async def get_by_id(self, id: int) -> Optional[T]:
+    async def get(self, id: int) -> Optional[T]:
         """Get record by ID."""
         result = await self.session.execute(select(self.model).where(self.model.id == id))
         return result.scalars().first()
+
+    async def get_by_id(self, id: int) -> Optional[T]:
+        """Get record by ID (alias for get)."""
+        return await self.get(id)
 
     async def get_all(self, skip: int = 0, limit: int = 100) -> List[T]:
         """Get all records with pagination."""
@@ -36,20 +40,23 @@ class BaseRepository(Generic[T]):
         )
         return result.scalars().all()
 
-    async def update(self, id: int, obj_in: dict) -> Optional[T]:
-        """Update record."""
-        db_obj = await self.get_by_id(id)
-        if not db_obj:
-            return None
-        for field, value in obj_in.items():
-            setattr(db_obj, field, value)
+    async def update(self, obj_or_id, obj_in: dict = None) -> Optional[T]:
+        """Update record. Can be called as update(id, dict) or update(obj)."""
+        if isinstance(obj_or_id, int):
+            db_obj = await self.get(obj_or_id)
+            if not db_obj or obj_in is None:
+                return None
+            for field, value in obj_in.items():
+                setattr(db_obj, field, value)
+        else:
+            db_obj = obj_or_id
         await self.session.commit()
         await self.session.refresh(db_obj)
         return db_obj
 
     async def delete(self, id: int) -> bool:
         """Delete record."""
-        db_obj = await self.get_by_id(id)
+        db_obj = await self.get(id)
         if not db_obj:
             return False
         await self.session.delete(db_obj)

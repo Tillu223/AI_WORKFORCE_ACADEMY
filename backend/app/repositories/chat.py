@@ -10,6 +10,10 @@ from app.repositories.base import BaseRepository
 class ChatSessionRepository(BaseRepository[ChatSession]):
     """Chat session repository."""
 
+    def __init__(self, session):
+        """Initialize with ChatSession model."""
+        super().__init__(session, ChatSession)
+
     async def get_by_user(
         self, user_id: int, tenant_id: int, skip: int = 0, limit: int = 100
     ) -> List[ChatSession]:
@@ -66,6 +70,10 @@ class ChatSessionRepository(BaseRepository[ChatSession]):
 
 class ChatMessageRepository(BaseRepository[ChatMessage]):
     """Chat message repository."""
+
+    def __init__(self, session):
+        """Initialize with ChatMessage model."""
+        super().__init__(session, ChatMessage)
 
     async def get_by_session(
         self, session_id: int, skip: int = 0, limit: int = 100

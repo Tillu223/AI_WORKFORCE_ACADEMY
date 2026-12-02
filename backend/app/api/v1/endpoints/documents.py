@@ -2,13 +2,14 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.database import get_session
+from app.database import get_session
 from app.services.document import DocumentService
 from app.schemas.document import (
     DocumentCreate,
     DocumentResponse,
     DocumentUploadResponse,
     DocumentChunkResponse,
+    DocumentEmbeddingResponse,
     DocumentSearchRequest,
     DocumentSearchResult,
     DocumentStats,
@@ -75,12 +76,13 @@ async def upload_document(
 @router.get("/{document_id}", response_model=DocumentResponse)
 async def get_document(
     document_id: int,
+    tenant_id: int = Query(...),
     session: AsyncSession = Depends(get_session),
 ):
     """Get document details."""
     service = DocumentService(session)
     document = await service.doc_repo.get(document_id)
-    if not document:
+    if not document or document.tenant_id != tenant_id:
         raise HTTPException(status_code=404, detail="Document not found")
     return document
 
@@ -102,6 +104,7 @@ async def delete_document(
 @router.get("/{document_id}/chunks", response_model=list[DocumentChunkResponse])
 async def get_document_chunks(
     document_id: int,
+    tenant_id: int = Query(...),
     skip: int = Query(0),
     limit: int = Query(100),
     session: AsyncSession = Depends(get_session),
@@ -109,7 +112,7 @@ async def get_document_chunks(
     """Get chunks for document."""
     service = DocumentService(session)
     document = await service.doc_repo.get(document_id)
-    if not document:
+    if not document or document.tenant_id != tenant_id:
         raise HTTPException(status_code=404, detail="Document not found")
 
     chunks = await service.chunk_repo.get_by_document(
@@ -197,12 +200,13 @@ async def get_document_stats(
 @router.get("/{document_id}/embeddings", response_model=list[DocumentEmbeddingResponse])
 async def get_document_embeddings(
     document_id: int,
+    tenant_id: int = Query(...),
     session: AsyncSession = Depends(get_session),
 ):
     """Get embeddings for document."""
     service = DocumentService(session)
     document = await service.doc_repo.get(document_id)
-    if not document:
+    if not document or document.tenant_id != tenant_id:
         raise HTTPException(status_code=404, detail="Document not found")
 
     embeddings = await service.embedding_repo.get_by_document(document_id)

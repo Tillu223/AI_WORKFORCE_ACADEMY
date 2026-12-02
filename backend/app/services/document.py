@@ -42,26 +42,26 @@ class DocumentService:
         mime_type: str,
     ) -> Document:
         """Upload document to repository."""
-        document = Document(
-            tenant_id=tenant_id,
-            title=data.title,
-            description=data.description,
-            file_name=file_name,
-            file_type=file_type,
-            file_size=file_size,
-            s3_key=s3_key,
-            s3_url=s3_url,
-            mime_type=mime_type,
-            uploaded_by=created_by,
-            is_public=data.is_public,
-            is_processed=False,
-        )
-        created = await self.doc_repo.create(document)
+        doc_dict = {
+            "tenant_id": tenant_id,
+            "title": data.title,
+            "description": data.description,
+            "file_name": file_name,
+            "file_type": file_type,
+            "file_size": file_size,
+            "s3_key": s3_key,
+            "s3_url": s3_url,
+            "mime_type": mime_type,
+            "uploaded_by": created_by,
+            "is_public": data.is_public,
+            "is_processed": False,
+        }
+        created = await self.doc_repo.create(doc_dict)
         await self.session.commit()
         return created
 
     async def chunk_document(
-        self, document_id: int, content: str
+        self, document_id: int, content: str, tenant_id: int
     ) -> List[DocumentChunk]:
         """Split document content into chunks."""
         chunks = []
@@ -76,19 +76,17 @@ class DocumentService:
             end_char = min(i + self.chunk_size, len(content))
             token_count = len(chunk_text.split())
 
-            chunk = DocumentChunk(
-                document_id=document_id,
-                tenant_id=1,
-                content=chunk_text,
-                chunk_index=len(chunks),
-                start_char=start_char,
-                end_char=end_char,
-                tokens=token_count,
-            )
+            chunk_dict = {
+                "document_id": document_id,
+                "tenant_id": tenant_id,
+                "content": chunk_text,
+                "chunk_index": len(chunks),
+                "start_char": start_char,
+                "end_char": end_char,
+                "tokens": token_count,
+            }
+            chunk = await self.chunk_repo.create(chunk_dict)
             chunks.append(chunk)
-
-        for chunk in chunks:
-            await self.chunk_repo.create(chunk)
 
         await self.session.commit()
         return chunks
@@ -101,14 +99,14 @@ class DocumentService:
         # bedrock_client.invoke_model(model_id="amazon.titan-embed-text-v2:0", body=content)
         embedding_vector = self._simulate_bedrock_embedding(content)
 
-        embedding = DocumentEmbedding(
-            document_id=document_id,
-            chunk_id=chunk_id,
-            tenant_id=tenant_id,
-            embedding_vector=embedding_vector,
-            embedding_model="amazon.titan-embed-text-v2",
-        )
-        created = await self.embedding_repo.create(embedding)
+        embedding_dict = {
+            "document_id": document_id,
+            "chunk_id": chunk_id,
+            "tenant_id": tenant_id,
+            "embedding_vector": embedding_vector,
+            "embedding_model": "amazon.titan-embed-text-v2",
+        }
+        created = await self.embedding_repo.create(embedding_dict)
         await self.session.commit()
         return created
 
@@ -116,7 +114,7 @@ class DocumentService:
         self, document_id: int, tenant_id: int, content: str
     ) -> Tuple[int, int]:
         """Process document: chunk and embed."""
-        chunks = await self.chunk_document(document_id, content)
+        chunks = await self.chunk_document(document_id, content, tenant_id)
         embeddings_count = 0
 
         for chunk in chunks:
@@ -213,7 +211,7 @@ class DocumentService:
 
         hash_val = hashlib.md5(content.encode()).hexdigest()
         vector = [
-            float(hash_val[i : i + 2], 16) / 256.0 for i in range(0, 32, 2)
+            float(int(hash_val[i : i + 2], 16)) / 256.0 for i in range(0, 32, 2)
         ]
         # Pad to 1536 dimensions
         while len(vector) < 1536:

@@ -70,7 +70,6 @@ class ChatCompletionRequest(BaseModel):
     """Chat completion request."""
 
     message: str
-    session_id: int
     use_rag: bool = False
     temperature: float = 0.7
 

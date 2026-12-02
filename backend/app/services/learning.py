@@ -3,7 +3,7 @@
 from typing import Optional
 from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.learning import LearningPath, Course, Module, Lesson, UserLearningPath
+from app.models.learning import LearningPath, Course, Module, Lesson
 from app.repositories.learning import (
     LearningPathRepository,
     CourseRepository,
@@ -23,7 +23,7 @@ class LearningPathService:
 
     async def create_learning_path(
         self, tenant_id: int, title: str, description: str, estimated_hours: float,
-        difficulty_level: str, thumbnail_url: Optional[str] = None
+        difficulty_level: str, icon: Optional[str] = None
     ) -> LearningPath:
         """Create a new learning path."""
         path_data = {
@@ -32,7 +32,7 @@ class LearningPathService:
             "description": description,
             "estimated_hours": estimated_hours,
             "difficulty_level": difficulty_level,
-            "thumbnail_url": thumbnail_url,
+            "icon": icon,
             "is_published": False,
             "is_featured": False,
         }
@@ -80,33 +80,34 @@ class LearningPathService:
 
     async def enroll_user(
         self, user_id: int, learning_path_id: int
-    ) -> UserLearningPath:
+    ) -> bool:
         """Enroll user in learning path."""
-        enrollment_data = {
-            "user_id": user_id,
-            "learning_path_id": learning_path_id,
-            "enrolled_at": datetime.utcnow(),
-            "completed_at": None,
-        }
-        enrollment = UserLearningPath(**enrollment_data)
-        self.session.add(enrollment)
+        from sqlalchemy import insert
+        from app.models.learning import user_learning_path
+
+        await self.session.execute(
+            insert(user_learning_path).values(
+                user_id=user_id,
+                learning_path_id=learning_path_id,
+            )
+        )
         await self.session.commit()
-        await self.session.refresh(enrollment)
-        return enrollment
+        return True
 
     async def check_enrollment(
         self, user_id: int, learning_path_id: int
-    ) -> Optional[UserLearningPath]:
+    ) -> bool:
         """Check if user is enrolled in learning path."""
         from sqlalchemy import select
+        from app.models.learning import user_learning_path
 
         result = await self.session.execute(
-            select(UserLearningPath).where(
-                (UserLearningPath.user_id == user_id)
-                & (UserLearningPath.learning_path_id == learning_path_id)
+            select(user_learning_path).where(
+                (user_learning_path.c.user_id == user_id)
+                & (user_learning_path.c.learning_path_id == learning_path_id)
             )
         )
-        return result.scalars().first()
+        return result.first() is not None
 
 
 class CourseService:
@@ -126,7 +127,7 @@ class CourseService:
         description: str,
         estimated_hours: float,
         order: int,
-        thumbnail_url: Optional[str] = None,
+        tenant_id: int = None,
     ) -> Course:
         """Create a new course."""
         course_data = {
@@ -135,9 +136,10 @@ class CourseService:
             "description": description,
             "estimated_hours": estimated_hours,
             "order": order,
-            "thumbnail_url": thumbnail_url,
             "is_published": False,
         }
+        if tenant_id is not None:
+            course_data["tenant_id"] = tenant_id
         return await self.course_repo.create(course_data)
 
     async def get_course(self, course_id: int) -> Optional[Course]:

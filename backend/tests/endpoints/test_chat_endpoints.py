@@ -2,32 +2,33 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.pool import StaticPool
 from app.main import app
-from app.database import Base, get_session
+from app.database import get_session
 
 
 @pytest.fixture
-async def async_session():
-    """Create in-memory database session."""
-    engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    async_session_local = AsyncSession(engine, expire_on_commit=False)
-    yield async_session_local
-    await async_session_local.close()
-
-
-@pytest.fixture
-def client(async_session):
+def client(test_session, event_loop):
     """Create test client with overridden session."""
-    app.dependency_overrides[get_session] = lambda: async_session
+    from app.models.organization import Tenant
+
+    # Create tenant 2 for multi-tenant tests
+    async def create_tenant2():
+        tenant2 = Tenant(
+            organization_id=1,
+            name="Test Tenant 2",
+            slug="test-tenant-2",
+            is_active=True,
+        )
+        test_session.add(tenant2)
+        await test_session.commit()
+
+    event_loop.run_until_complete(create_tenant2())
+
+    def override_get_session():
+        """Sync wrapper for async session"""
+        return test_session
+
+    app.dependency_overrides[get_session] = override_get_session
     return TestClient(app)
 
 

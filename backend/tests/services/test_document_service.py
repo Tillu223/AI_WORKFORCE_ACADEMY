@@ -4,7 +4,7 @@ import pytest
 from datetime import datetime
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.pool import StaticPool
-from app.models.base import Base
+from app.database import Base
 from app.models.document import Document, DocumentChunk, DocumentEmbedding
 from app.services.document import DocumentService
 from app.schemas.document import DocumentCreate
@@ -54,20 +54,20 @@ async def test_chunk_document(async_session):
     """Test chunking document."""
     service = DocumentService(async_session)
 
-    doc = Document(
-        tenant_id=1,
-        title="Test",
-        file_name="test.pdf",
-        file_type="pdf",
-        file_size=1024,
-        s3_key="docs/test.pdf",
-        s3_url="https://s3.com/test.pdf",
-        mime_type="application/pdf",
-    )
-    created_doc = await service.doc_repo.create(doc)
+    doc_dict = {
+        "tenant_id": 1,
+        "title": "Test",
+        "file_name": "test.pdf",
+        "file_type": "pdf",
+        "file_size": 1024,
+        "s3_key": "docs/test.pdf",
+        "s3_url": "https://s3.com/test.pdf",
+        "mime_type": "application/pdf",
+    }
+    created_doc = await service.doc_repo.create(doc_dict)
 
     content = "This is test content. " * 50
-    chunks = await service.chunk_document(created_doc.id, content)
+    chunks = await service.chunk_document(created_doc.id, content, tenant_id=1)
 
     assert len(chunks) > 0
     assert chunks[0].chunk_index == 0
@@ -78,28 +78,28 @@ async def test_generate_embedding(async_session):
     """Test generating embedding."""
     service = DocumentService(async_session)
 
-    doc = Document(
-        tenant_id=1,
-        title="Test",
-        file_name="test.pdf",
-        file_type="pdf",
-        file_size=1024,
-        s3_key="docs/test.pdf",
-        s3_url="https://s3.com/test.pdf",
-        mime_type="application/pdf",
-    )
-    created_doc = await service.doc_repo.create(doc)
+    doc_dict = {
+        "tenant_id": 1,
+        "title": "Test",
+        "file_name": "test.pdf",
+        "file_type": "pdf",
+        "file_size": 1024,
+        "s3_key": "docs/test.pdf",
+        "s3_url": "https://s3.com/test.pdf",
+        "mime_type": "application/pdf",
+    }
+    created_doc = await service.doc_repo.create(doc_dict)
 
-    chunk = DocumentChunk(
-        document_id=created_doc.id,
-        tenant_id=1,
-        content="Test chunk content",
-        chunk_index=0,
-        start_char=0,
-        end_char=18,
-        tokens=3,
-    )
-    created_chunk = await service.chunk_repo.create(chunk)
+    chunk_dict = {
+        "document_id": created_doc.id,
+        "tenant_id": 1,
+        "content": "Test chunk content",
+        "chunk_index": 0,
+        "start_char": 0,
+        "end_char": 18,
+        "tokens": 3,
+    }
+    created_chunk = await service.chunk_repo.create(chunk_dict)
 
     embedding = await service.generate_embedding(
         chunk_id=created_chunk.id,
@@ -117,17 +117,17 @@ async def test_process_document(async_session):
     """Test full document processing."""
     service = DocumentService(async_session)
 
-    doc = Document(
-        tenant_id=1,
-        title="Test",
-        file_name="test.pdf",
-        file_type="pdf",
-        file_size=1024,
-        s3_key="docs/test.pdf",
-        s3_url="https://s3.com/test.pdf",
-        mime_type="application/pdf",
-    )
-    created_doc = await service.doc_repo.create(doc)
+    doc_dict = {
+        "tenant_id": 1,
+        "title": "Test",
+        "file_name": "test.pdf",
+        "file_type": "pdf",
+        "file_size": 1024,
+        "s3_key": "docs/test.pdf",
+        "s3_url": "https://s3.com/test.pdf",
+        "mime_type": "application/pdf",
+    }
+    created_doc = await service.doc_repo.create(doc_dict)
 
     content = "This is test content for processing. " * 20
     chunks, embeddings = await service.process_document(
@@ -147,37 +147,37 @@ async def test_search_similar(async_session):
     service = DocumentService(async_session)
 
     # Create document with embeddings
-    doc = Document(
-        tenant_id=1,
-        title="Test",
-        file_name="test.pdf",
-        file_type="pdf",
-        file_size=1024,
-        s3_key="docs/test.pdf",
-        s3_url="https://s3.com/test.pdf",
-        mime_type="application/pdf",
-    )
-    created_doc = await service.doc_repo.create(doc)
+    doc_dict = {
+        "tenant_id": 1,
+        "title": "Test",
+        "file_name": "test.pdf",
+        "file_type": "pdf",
+        "file_size": 1024,
+        "s3_key": "docs/test.pdf",
+        "s3_url": "https://s3.com/test.pdf",
+        "mime_type": "application/pdf",
+    }
+    created_doc = await service.doc_repo.create(doc_dict)
 
-    chunk = DocumentChunk(
-        document_id=created_doc.id,
-        tenant_id=1,
-        content="Machine learning is powerful",
-        chunk_index=0,
-        start_char=0,
-        end_char=28,
-        tokens=4,
-    )
-    created_chunk = await service.chunk_repo.create(chunk)
+    chunk_dict = {
+        "document_id": created_doc.id,
+        "tenant_id": 1,
+        "content": "Machine learning is powerful",
+        "chunk_index": 0,
+        "start_char": 0,
+        "end_char": 28,
+        "tokens": 4,
+    }
+    created_chunk = await service.chunk_repo.create(chunk_dict)
 
-    embedding = DocumentEmbedding(
-        document_id=created_doc.id,
-        chunk_id=created_chunk.id,
-        tenant_id=1,
-        embedding_vector="[0.1, 0.2, 0.3]",
-        embedding_model="amazon.titan-embed-text-v2",
-    )
-    await service.embedding_repo.create(embedding)
+    embedding_dict = {
+        "document_id": created_doc.id,
+        "chunk_id": created_chunk.id,
+        "tenant_id": 1,
+        "embedding_vector": "[0.1, 0.2, 0.3]",
+        "embedding_model": "amazon.titan-embed-text-v2",
+    }
+    await service.embedding_repo.create(embedding_dict)
 
     results = await service.search_similar(
         query="machine learning", tenant_id=1, top_k=5
@@ -192,30 +192,30 @@ async def test_get_document_stats(async_session):
     """Test getting document stats."""
     service = DocumentService(async_session)
 
-    doc = Document(
-        tenant_id=1,
-        title="Test",
-        file_name="test.pdf",
-        file_type="pdf",
-        file_size=1024,
-        s3_key="docs/test.pdf",
-        s3_url="https://s3.com/test.pdf",
-        mime_type="application/pdf",
-        is_processed=True,
-    )
-    created_doc = await service.doc_repo.create(doc)
+    doc_dict = {
+        "tenant_id": 1,
+        "title": "Test",
+        "file_name": "test.pdf",
+        "file_type": "pdf",
+        "file_size": 1024,
+        "s3_key": "docs/test.pdf",
+        "s3_url": "https://s3.com/test.pdf",
+        "mime_type": "application/pdf",
+        "is_processed": True,
+    }
+    created_doc = await service.doc_repo.create(doc_dict)
 
     for i in range(3):
-        chunk = DocumentChunk(
-            document_id=created_doc.id,
-            tenant_id=1,
-            content=f"Chunk {i}",
-            chunk_index=i,
-            start_char=0,
-            end_char=10,
-            tokens=2,
-        )
-        await service.chunk_repo.create(chunk)
+        chunk_dict = {
+            "document_id": created_doc.id,
+            "tenant_id": 1,
+            "content": f"Chunk {i}",
+            "chunk_index": i,
+            "start_char": 0,
+            "end_char": 10,
+            "tokens": 2,
+        }
+        await service.chunk_repo.create(chunk_dict)
 
     stats = await service.get_document_stats(
         document_id=created_doc.id, tenant_id=1
@@ -231,17 +231,17 @@ async def test_delete_document(async_session):
     """Test deleting document."""
     service = DocumentService(async_session)
 
-    doc = Document(
-        tenant_id=1,
-        title="Test",
-        file_name="test.pdf",
-        file_type="pdf",
-        file_size=1024,
-        s3_key="docs/test.pdf",
-        s3_url="https://s3.com/test.pdf",
-        mime_type="application/pdf",
-    )
-    created_doc = await service.doc_repo.create(doc)
+    doc_dict = {
+        "tenant_id": 1,
+        "title": "Test",
+        "file_name": "test.pdf",
+        "file_type": "pdf",
+        "file_size": 1024,
+        "s3_key": "docs/test.pdf",
+        "s3_url": "https://s3.com/test.pdf",
+        "mime_type": "application/pdf",
+    }
+    created_doc = await service.doc_repo.create(doc_dict)
 
     success = await service.delete_document(
         document_id=created_doc.id, tenant_id=1
@@ -291,17 +291,17 @@ async def test_process_document_with_chunks_and_embeddings(async_session):
     """Test that processing creates both chunks and embeddings."""
     service = DocumentService(async_session)
 
-    doc = Document(
-        tenant_id=1,
-        title="Test",
-        file_name="test.pdf",
-        file_type="pdf",
-        file_size=1024,
-        s3_key="docs/test.pdf",
-        s3_url="https://s3.com/test.pdf",
-        mime_type="application/pdf",
-    )
-    created_doc = await service.doc_repo.create(doc)
+    doc_dict = {
+        "tenant_id": 1,
+        "title": "Test",
+        "file_name": "test.pdf",
+        "file_type": "pdf",
+        "file_size": 1024,
+        "s3_key": "docs/test.pdf",
+        "s3_url": "https://s3.com/test.pdf",
+        "mime_type": "application/pdf",
+    }
+    created_doc = await service.doc_repo.create(doc_dict)
 
     content = "Sample document content. " * 30
     chunks, embeddings = await service.process_document(
@@ -322,37 +322,37 @@ async def test_search_with_threshold(async_session):
     """Test search with score threshold."""
     service = DocumentService(async_session)
 
-    doc = Document(
-        tenant_id=1,
-        title="Test",
-        file_name="test.pdf",
-        file_type="pdf",
-        file_size=1024,
-        s3_key="docs/test.pdf",
-        s3_url="https://s3.com/test.pdf",
-        mime_type="application/pdf",
-    )
-    created_doc = await service.doc_repo.create(doc)
+    doc_dict = {
+        "tenant_id": 1,
+        "title": "Test",
+        "file_name": "test.pdf",
+        "file_type": "pdf",
+        "file_size": 1024,
+        "s3_key": "docs/test.pdf",
+        "s3_url": "https://s3.com/test.pdf",
+        "mime_type": "application/pdf",
+    }
+    created_doc = await service.doc_repo.create(doc_dict)
 
-    chunk = DocumentChunk(
-        document_id=created_doc.id,
-        tenant_id=1,
-        content="Content here",
-        chunk_index=0,
-        start_char=0,
-        end_char=13,
-        tokens=2,
-    )
-    created_chunk = await service.chunk_repo.create(chunk)
+    chunk_dict = {
+        "document_id": created_doc.id,
+        "tenant_id": 1,
+        "content": "Content here",
+        "chunk_index": 0,
+        "start_char": 0,
+        "end_char": 13,
+        "tokens": 2,
+    }
+    created_chunk = await service.chunk_repo.create(chunk_dict)
 
-    embedding = DocumentEmbedding(
-        document_id=created_doc.id,
-        chunk_id=created_chunk.id,
-        tenant_id=1,
-        embedding_vector="[0.5, 0.5]",
-        embedding_model="amazon.titan-embed-text-v2",
-    )
-    await service.embedding_repo.create(embedding)
+    embedding_dict = {
+        "document_id": created_doc.id,
+        "chunk_id": created_chunk.id,
+        "tenant_id": 1,
+        "embedding_vector": "[0.5, 0.5]",
+        "embedding_model": "amazon.titan-embed-text-v2",
+    }
+    await service.embedding_repo.create(embedding_dict)
 
     # High threshold should return 0 results
     results = await service.search_similar(

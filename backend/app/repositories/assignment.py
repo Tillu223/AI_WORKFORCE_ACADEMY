@@ -2,7 +2,7 @@
 
 from typing import Optional
 from datetime import datetime
-from sqlalchemy import select, func, and_
+from sqlalchemy import select, func, and_, Integer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from app.models.assignment import Assignment, UserAssignment, AssignmentSubmission
@@ -150,7 +150,7 @@ class UserAssignmentRepository(BaseRepository[UserAssignment]):
             select(
                 func.count(self.model.id).label("total"),
                 func.sum(
-                    (self.model.is_graded == True).cast(int)
+                    (self.model.is_graded == True).cast(Integer)
                 ).label("graded"),
                 func.avg(self.model.score).label("avg_score"),
                 func.max(self.model.score).label("max_score"),

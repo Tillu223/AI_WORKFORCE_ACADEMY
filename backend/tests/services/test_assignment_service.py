@@ -4,7 +4,7 @@ import pytest
 from datetime import datetime, timedelta
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.pool import StaticPool
-from app.models.base import Base
+from app.database import Base
 from app.models.assignment import Assignment, UserAssignment, AssignmentSubmission
 from app.services.assignment import AssignmentService
 from app.schemas.assignment import (
@@ -38,8 +38,8 @@ async def test_create_assignment(async_session):
     create_data = AssignmentCreate(
         title="New Assignment",
         description="Test assignment",
-        course_id=1,
-        max_points=100,
+        lesson_id=1,
+        max_score=100,
     )
     result = await service.create_assignment(
         tenant_id=1, created_by=1, data=create_data
@@ -54,7 +54,7 @@ async def test_publish_assignment(async_session):
     """Test publishing assignment."""
     service = AssignmentService(async_session)
     create_data = AssignmentCreate(
-        title="Assignment", description="Test", course_id=1, max_points=100
+        title="Assignment", description="Test", lesson_id=1, max_score=100
     )
     assignment = await service.create_assignment(
         tenant_id=1, created_by=1, data=create_data
@@ -69,7 +69,7 @@ async def test_update_assignment(async_session):
     """Test updating assignment."""
     service = AssignmentService(async_session)
     create_data = AssignmentCreate(
-        title="Original", description="Orig", course_id=1, max_points=100
+        title="Original", description="Orig", lesson_id=1, max_score=100
     )
     assignment = await service.create_assignment(
         tenant_id=1, created_by=1, data=create_data
@@ -85,7 +85,7 @@ async def test_assign_to_user(async_session):
     """Test assigning assignment to user."""
     service = AssignmentService(async_session)
     create_data = AssignmentCreate(
-        title="Assignment", description="Test", course_id=1, max_points=100
+        title="Assignment", description="Test", lesson_id=1, max_score=100
     )
     assignment = await service.create_assignment(
         tenant_id=1, created_by=1, data=create_data
@@ -104,7 +104,7 @@ async def test_assign_duplicate_prevention(async_session):
     """Test that duplicate assignments are prevented."""
     service = AssignmentService(async_session)
     create_data = AssignmentCreate(
-        title="Assignment", description="Test", course_id=1, max_points=100
+        title="Assignment", description="Test", lesson_id=1, max_score=100
     )
     assignment = await service.create_assignment(
         tenant_id=1, created_by=1, data=create_data
@@ -129,8 +129,8 @@ async def test_submit_assignment(async_session):
     create_data = AssignmentCreate(
         title="Assignment",
         description="Test",
-        course_id=1,
-        max_points=100,
+        lesson_id=1,
+        max_score=100,
         allow_late_submission=True,
     )
     assignment = await service.create_assignment(
@@ -160,8 +160,8 @@ async def test_grade_submission(async_session):
     create_data = AssignmentCreate(
         title="Assignment",
         description="Test",
-        course_id=1,
-        max_points=100,
+        lesson_id=1,
+        max_score=100,
         late_penalty_percent=0,
     )
     assignment = await service.create_assignment(
@@ -192,8 +192,8 @@ async def test_late_penalty_calculation(async_session):
     create_data = AssignmentCreate(
         title="Assignment",
         description="Test",
-        course_id=1,
-        max_points=100,
+        lesson_id=1,
+        max_score=100,
         due_date=datetime.utcnow() - timedelta(days=1),
         late_penalty_percent=10,
         allow_late_submission=True,
@@ -229,8 +229,8 @@ async def test_get_user_assignments(async_session):
         create_data = AssignmentCreate(
             title=f"Assignment {i}",
             description="Test",
-            course_id=1,
-            max_points=100,
+            lesson_id=1,
+            max_score=100,
         )
         assignment = await service.create_assignment(
             tenant_id=1, created_by=1, data=create_data
@@ -250,7 +250,7 @@ async def test_get_pending_assignments(async_session):
 
     # Create and assign 2 assignments
     create_data = AssignmentCreate(
-        title="Assignment", description="Test", course_id=1, max_points=100
+        title="Assignment", description="Test", lesson_id=1, max_score=100
     )
     assign1 = await service.create_assignment(
         tenant_id=1, created_by=1, data=create_data
@@ -280,7 +280,7 @@ async def test_assignment_stats(async_session):
 
     # Create assignment
     create_data = AssignmentCreate(
-        title="Assignment", description="Test", course_id=1, max_points=100
+        title="Assignment", description="Test", lesson_id=1, max_score=100
     )
     assignment = await service.create_assignment(
         tenant_id=1, created_by=1, data=create_data
@@ -309,7 +309,7 @@ async def test_delete_assignment(async_session):
     """Test deleting assignment."""
     service = AssignmentService(async_session)
     create_data = AssignmentCreate(
-        title="Assignment", description="Test", course_id=1, max_points=100
+        title="Assignment", description="Test", lesson_id=1, max_score=100
     )
     assignment = await service.create_assignment(
         tenant_id=1, created_by=1, data=create_data
@@ -330,7 +330,7 @@ async def test_get_published_assignments(async_session):
 
     # Create published and unpublished
     create_data = AssignmentCreate(
-        title="Assignment", description="Test", course_id=1, max_points=100
+        title="Assignment", description="Test", lesson_id=1, max_score=100
     )
     assign1 = await service.create_assignment(
         tenant_id=1, created_by=1, data=create_data

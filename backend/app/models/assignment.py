@@ -17,7 +17,7 @@ class Assignment(Base):
     lesson_id: Mapped[Optional[int]] = mapped_column(ForeignKey("lesson.id", ondelete="SET NULL"), nullable=True)
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenant.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(255), index=True)
-    description: Mapped[str] = mapped_column(Text)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     instructions: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     assignment_type: Mapped[str] = mapped_column(String(50), default="exercise")
     max_score: Mapped[int] = mapped_column(Integer, default=100)
@@ -56,6 +56,10 @@ class UserAssignment(Base):
     submitted_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     graded_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     graded_by: Mapped[Optional[int]] = mapped_column(ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
 
     user: Mapped["User"] = relationship("User", foreign_keys=[user_id])
     assignment: Mapped["Assignment"] = relationship("Assignment", back_populates="submissions")
@@ -75,11 +79,11 @@ class AssignmentSubmission(Base):
         ForeignKey("user_assignment.id", ondelete="CASCADE")
     )
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenant.id", ondelete="CASCADE"))
-    file_name: Mapped[str] = mapped_column(String(255))
-    file_type: Mapped[str] = mapped_column(String(50))
-    file_size: Mapped[int] = mapped_column(Integer)
-    s3_key: Mapped[str] = mapped_column(String(500), unique=True, index=True)
-    s3_url: Mapped[str] = mapped_column(String(1000))
+    file_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    file_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    file_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    s3_key: Mapped[Optional[str]] = mapped_column(String(500), unique=True, index=True, nullable=True)
+    s3_url: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
     submission_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     submitted_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 

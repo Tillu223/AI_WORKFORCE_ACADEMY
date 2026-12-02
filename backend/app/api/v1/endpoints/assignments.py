@@ -1,9 +1,13 @@
 """Assignment endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.database import get_session
+from app.database import get_session
+from app.models.user import User
 from app.services.assignment import AssignmentService
+from app.repositories.user import UserRepository
+from app.repositories.assignment import AssignmentRepository
+from app.auth.dependencies import get_current_user, require_role
 from app.schemas.assignment import (
     AssignmentCreate,
     AssignmentUpdate,
@@ -103,14 +107,81 @@ async def delete_assignment(
     return {"message": "Assignment deleted"}
 
 
+@router.post("/{assignment_id}/assign", response_model=UserAssignmentResponse)
+async def assign_to_user(
+    assignment_id: int,
+    target_user_id: int = Query(...),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Assign assignment to user (requires instructor role)."""
+    tenant_id = current_user.tenant_id
+
+    has_instructor_role = any(
+        role.name in ("instructor", "admin") for role in current_user.roles
+    )
+    if not has_instructor_role:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only instructors and admins can assign work",
+        )
+
+    user_repo = UserRepository(session)
+    target_user = await user_repo.get(target_user_id)
+    if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Target user not found",
+        )
+
+    if target_user.tenant_id != tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot assign work across tenant boundaries",
+        )
+
+    assignment_repo = AssignmentRepository(session)
+    assignment = await assignment_repo.get(assignment_id)
+    if not assignment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assignment not found",
+        )
+
+    if assignment.tenant_id != tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assignment not found",
+        )
+
+    service = AssignmentService(session)
+    user_assignment = await service.assign_to_user(tenant_id, target_user_id, assignment_id)
+    if not user_assignment:
+        raise HTTPException(status_code=400, detail="Cannot assign assignment")
+    await session.commit()
+    await session.refresh(user_assignment)
+    return user_assignment
+
+
 @router.post("/{assignment_id}/submit", response_model=UserAssignmentResponse)
 async def submit_assignment(
     assignment_id: int,
-    user_id: int = Query(...),
     submission: SubmissionCreate = None,
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Submit assignment."""
+    """Submit assignment (authenticated user submits their own work)."""
+    user_id = current_user.id
+    tenant_id = current_user.tenant_id
+
+    assignment_repo = AssignmentRepository(session)
+    assignment = await assignment_repo.get(assignment_id)
+    if not assignment or assignment.tenant_id != tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assignment not found",
+        )
+
     service = AssignmentService(session)
     user_assignment = await service.submit_assignment(user_id, assignment_id, submission)
     if not user_assignment:
@@ -135,18 +206,46 @@ async def get_submissions(
     )
 
 
-@router.post("/{assignment_id}/grade/{user_id}", response_model=UserAssignmentResponse)
+@router.post("/{assignment_id}/grade/{target_user_id}", response_model=UserAssignmentResponse)
 async def grade_submission(
     assignment_id: int,
-    user_id: int,
-    grader_id: int = Query(...),
+    target_user_id: int,
     grade_data: SubmissionGradeRequest = None,
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Grade user submission."""
+    """Grade user submission (requires instructor role)."""
+    tenant_id = current_user.tenant_id
+    grader_id = current_user.id
+
+    has_instructor_role = any(
+        role.name in ("instructor", "admin") for role in current_user.roles
+    )
+    if not has_instructor_role:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only instructors and admins can grade work",
+        )
+
+    user_repo = UserRepository(session)
+    target_user = await user_repo.get(target_user_id)
+    if not target_user or target_user.tenant_id != tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    assignment_repo = AssignmentRepository(session)
+    assignment = await assignment_repo.get(assignment_id)
+    if not assignment or assignment.tenant_id != tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assignment not found",
+        )
+
     service = AssignmentService(session)
     user_assignment = await service.grade_submission(
-        user_id, assignment_id, grader_id, grade_data
+        target_user_id, assignment_id, grader_id, grade_data
     )
     if not user_assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")

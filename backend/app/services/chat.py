@@ -30,16 +30,16 @@ class ChatService:
         data: ChatSessionCreate,
     ) -> ChatSession:
         """Create new chat session."""
-        session = ChatSession(
-            tenant_id=tenant_id,
-            user_id=user_id,
-            lesson_id=data.lesson_id,
-            title=data.title,
-            context=data.context,
-            is_active=True,
-            total_messages=0,
-        )
-        created = await self.session_repo.create(session)
+        session_data = {
+            'tenant_id': tenant_id,
+            'user_id': user_id,
+            'lesson_id': data.lesson_id,
+            'title': data.title,
+            'context': data.context,
+            'is_active': True,
+            'total_messages': 0,
+        }
+        created = await self.session_repo.create(session_data)
         await self.session.commit()
         return created
 
@@ -55,17 +55,17 @@ class ChatService:
         tokens_used: int = 0,
     ) -> ChatMessage:
         """Add message to session."""
-        message = ChatMessage(
-            session_id=session_id,
-            tenant_id=tenant_id,
-            sender_type=sender_type,
-            sender_id=sender_id,
-            message_text=message_text,
-            message_type=message_type,
-            source_documents=source_documents,
-            tokens_used=tokens_used,
-        )
-        created = await self.message_repo.create(message)
+        message_data = {
+            'session_id': session_id,
+            'tenant_id': tenant_id,
+            'sender_type': sender_type,
+            'sender_id': sender_id,
+            'message_text': message_text,
+            'message_type': message_type,
+            'source_documents': source_documents,
+            'tokens_used': tokens_used,
+        }
+        created = await self.message_repo.create(message_data)
 
         # Update message count
         count = await self.message_repo.get_message_count(session_id)

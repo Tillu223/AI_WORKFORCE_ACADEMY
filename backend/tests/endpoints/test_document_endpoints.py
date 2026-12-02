@@ -2,34 +2,14 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.pool import StaticPool
-from app.models.base import Base
-from app.models.document import Document, DocumentChunk
 from app.main import app
-from app.core.database import get_session
+from app.database import get_session
 
 
 @pytest.fixture
-async def async_session():
-    """Create in-memory database session."""
-    engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    async_session_local = AsyncSession(engine, expire_on_commit=False)
-    yield async_session_local
-    await async_session_local.close()
-
-
-@pytest.fixture
-def client(async_session):
+def client(test_session):
     """Create test client."""
-    app.dependency_overrides[get_session] = lambda: async_session
+    app.dependency_overrides[get_session] = lambda: test_session
     return TestClient(app)
 
 
@@ -40,7 +20,7 @@ def test_list_documents(client):
     assert isinstance(response.json(), list)
 
 
-def test_upload_document(client, async_session):
+def test_upload_document(client):
     """Test uploading document."""
     payload = {
         "title": "Test Document",
@@ -56,7 +36,7 @@ def test_upload_document(client, async_session):
     assert data["s3_url"]
 
 
-def test_get_document(client, async_session):
+def test_get_document(client):
     """Test getting document."""
     # Create first
     create_payload = {
@@ -70,13 +50,13 @@ def test_get_document(client, async_session):
     doc_id = create_response.json()["id"]
 
     # Get
-    response = client.get(f"/api/v1/documents/{doc_id}")
+    response = client.get(f"/api/v1/documents/{doc_id}?tenant_id=1")
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == doc_id
 
 
-def test_delete_document(client, async_session):
+def test_delete_document(client):
     """Test deleting document."""
     # Create
     create_payload = {
@@ -95,7 +75,7 @@ def test_delete_document(client, async_session):
     assert response.json()["success"] == True
 
 
-def test_get_document_chunks(client, async_session):
+def test_get_document_chunks(client):
     """Test getting document chunks."""
     # Create document
     create_payload = {
@@ -109,12 +89,12 @@ def test_get_document_chunks(client, async_session):
     doc_id = create_response.json()["id"]
 
     # Get chunks
-    response = client.get(f"/api/v1/documents/{doc_id}/chunks")
+    response = client.get(f"/api/v1/documents/{doc_id}/chunks?tenant_id=1")
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
 
-def test_search_documents(client, async_session):
+def test_search_documents(client):
     """Test searching documents."""
     search_payload = {
         "query": "test query",
@@ -127,7 +107,7 @@ def test_search_documents(client, async_session):
     assert isinstance(response.json(), list)
 
 
-def test_process_document(client, async_session):
+def test_process_document(client):
     """Test processing document."""
     # Create
     create_payload = {
@@ -150,7 +130,7 @@ def test_process_document(client, async_session):
     assert "embeddings_created" in data
 
 
-def test_get_document_stats(client, async_session):
+def test_get_document_stats(client):
     """Test getting document stats."""
     # Create
     create_payload = {
@@ -171,7 +151,7 @@ def test_get_document_stats(client, async_session):
     assert "processed_documents" in data
 
 
-def test_get_document_embeddings(client, async_session):
+def test_get_document_embeddings(client):
     """Test getting document embeddings."""
     # Create
     create_payload = {
@@ -185,14 +165,14 @@ def test_get_document_embeddings(client, async_session):
     doc_id = create_response.json()["id"]
 
     # Get embeddings
-    response = client.get(f"/api/v1/documents/{doc_id}/embeddings")
+    response = client.get(f"/api/v1/documents/{doc_id}/embeddings?tenant_id=1")
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
 
 def test_document_not_found(client):
     """Test getting non-existent document."""
-    response = client.get("/api/v1/documents/99999")
+    response = client.get("/api/v1/documents/99999?tenant_id=1")
     assert response.status_code == 404
 
 
@@ -230,7 +210,7 @@ def test_upload_without_created_by(client):
     assert response.status_code == 422
 
 
-def test_process_missing_tenant_id(client, async_session):
+def test_process_missing_tenant_id(client):
     """Test process without tenant_id."""
     # Create first
     create_payload = {

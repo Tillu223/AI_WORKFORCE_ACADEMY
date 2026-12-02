@@ -32,4 +32,5 @@ class RegisterRequest(BaseModel):
     username: str
     full_name: str
     password: str
+    tenant_id: int
     department: Optional[str] = None

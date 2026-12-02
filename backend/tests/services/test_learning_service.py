@@ -15,7 +15,7 @@ async def test_create_learning_path(test_session):
         description="Learn Python basics",
         estimated_hours=10.0,
         difficulty_level="beginner",
-        thumbnail_url="https://example.com/python.jpg",
+        icon="https://example.com/python.jpg",
     )
     assert path.title == "Python Fundamentals"
     assert path.tenant_id == 1
@@ -157,10 +157,8 @@ async def test_enroll_user_in_path(test_session):
         estimated_hours=5.0,
         difficulty_level="beginner",
     )
-    enrollment = await service.enroll_user(user_id=1, learning_path_id=path.id)
-    assert enrollment.user_id == 1
-    assert enrollment.learning_path_id == path.id
-    assert enrollment.enrolled_at is not None
+    result = await service.enroll_user(user_id=1, learning_path_id=path.id)
+    assert result is True
 
 
 @pytest.mark.asyncio
@@ -175,12 +173,11 @@ async def test_check_enrollment(test_session):
         difficulty_level="beginner",
     )
     await service.enroll_user(user_id=1, learning_path_id=path.id)
-    enrollment = await service.check_enrollment(user_id=1, learning_path_id=path.id)
-    assert enrollment is not None
-    assert enrollment.user_id == 1
+    is_enrolled = await service.check_enrollment(user_id=1, learning_path_id=path.id)
+    assert is_enrolled is True
 
-    no_enrollment = await service.check_enrollment(user_id=2, learning_path_id=path.id)
-    assert no_enrollment is None
+    not_enrolled = await service.check_enrollment(user_id=2, learning_path_id=path.id)
+    assert not_enrolled is False
 
 
 @pytest.mark.asyncio
@@ -201,7 +198,7 @@ async def test_create_course(test_session):
         description="Learn Python basics",
         estimated_hours=5.0,
         order=1,
-        thumbnail_url="https://example.com/python-basics.jpg",
+        tenant_id=1,
     )
     assert course.title == "Python Basics"
     assert course.learning_path_id == path.id
@@ -226,6 +223,7 @@ async def test_list_courses_in_path(test_session):
         description="First course",
         estimated_hours=5.0,
         order=1,
+        tenant_id=1,
     )
     await course_service.create_course(
         learning_path_id=path.id,
@@ -233,6 +231,7 @@ async def test_list_courses_in_path(test_session):
         description="Second course",
         estimated_hours=10.0,
         order=2,
+        tenant_id=1,
     )
     courses = await course_service.list_courses(learning_path_id=path.id)
     assert len(courses) == 2
@@ -256,6 +255,7 @@ async def test_publish_course(test_session):
         description="To be published",
         estimated_hours=5.0,
         order=1,
+        tenant_id=1,
     )
     published = await course_service.publish_course(course.id)
     assert published.is_published is True

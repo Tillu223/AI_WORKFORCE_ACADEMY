@@ -1,14 +1,23 @@
 """Tests for user repository."""
 
 import pytest
+from sqlalchemy import delete
 from app.models.user import User
 from app.repositories.user import UserRepository
 
 
+@pytest.fixture
+async def clean_users(test_session):
+    """Clear user data before test."""
+    await test_session.execute(delete(User))
+    await test_session.commit()
+    return test_session
+
+
 @pytest.mark.asyncio
-async def test_create_user(test_session):
+async def test_create_user(clean_users):
     """Test creating a user."""
-    repo = UserRepository(test_session)
+    repo = UserRepository(clean_users)
     user_data = {
         "email": "test@example.com",
         "username": "testuser",
@@ -22,9 +31,9 @@ async def test_create_user(test_session):
 
 
 @pytest.mark.asyncio
-async def test_get_by_email(test_session):
+async def test_get_by_email(clean_users):
     """Test getting user by email."""
-    repo = UserRepository(test_session)
+    repo = UserRepository(clean_users)
     user_data = {
         "email": "test@example.com",
         "username": "testuser",
@@ -38,9 +47,9 @@ async def test_get_by_email(test_session):
 
 
 @pytest.mark.asyncio
-async def test_email_exists(test_session):
+async def test_email_exists(clean_users):
     """Test email existence check."""
-    repo = UserRepository(test_session)
+    repo = UserRepository(clean_users)
     user_data = {
         "email": "test@example.com",
         "username": "testuser",

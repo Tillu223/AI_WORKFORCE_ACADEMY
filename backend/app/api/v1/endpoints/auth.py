@@ -21,7 +21,7 @@ async def register(
     service = UserService(session)
 
     try:
-        user = await service.register_user(request, tenant_id=1)
+        user = await service.register_user(request, tenant_id=request.tenant_id)
         return {
             "message": "Registration successful",
             "user": {

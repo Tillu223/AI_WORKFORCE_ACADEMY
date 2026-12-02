@@ -3,12 +3,17 @@
 from typing import Optional, List
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.document import Document, DocumentChunk, DocumentEmbedding
 from app.repositories.base import BaseRepository
 
 
 class DocumentRepository(BaseRepository[Document]):
     """Document repository."""
+
+    def __init__(self, session: AsyncSession):
+        """Initialize document repository."""
+        super().__init__(session, Document)
 
     async def get_by_tenant(
         self, tenant_id: int, skip: int = 0, limit: int = 100
@@ -63,6 +68,10 @@ class DocumentRepository(BaseRepository[Document]):
 class DocumentChunkRepository(BaseRepository[DocumentChunk]):
     """Document chunk repository."""
 
+    def __init__(self, session: AsyncSession):
+        """Initialize document chunk repository."""
+        super().__init__(session, DocumentChunk)
+
     async def get_by_document(
         self, document_id: int, skip: int = 0, limit: int = 100
     ) -> List[DocumentChunk]:
@@ -110,6 +119,10 @@ class DocumentChunkRepository(BaseRepository[DocumentChunk]):
 
 class DocumentEmbeddingRepository(BaseRepository[DocumentEmbedding]):
     """Document embedding repository."""
+
+    def __init__(self, session: AsyncSession):
+        """Initialize document embedding repository."""
+        super().__init__(session, DocumentEmbedding)
 
     async def get_by_document(self, document_id: int) -> List[DocumentEmbedding]:
         """Get embeddings by document."""

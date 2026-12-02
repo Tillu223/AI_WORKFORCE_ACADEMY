@@ -32,13 +32,13 @@ class AssignmentService:
         self, tenant_id: int, created_by: int, data: AssignmentCreate
     ) -> Assignment:
         """Create new assignment."""
-        db_assignment = Assignment(
+        create_dict = {
             **data.model_dump(),
-            tenant_id=tenant_id,
-            created_by=created_by,
-            is_published=False,
-        )
-        return await self.assignment_repo.create(db_assignment)
+            'tenant_id': tenant_id,
+            'created_by': created_by,
+            'is_published': False,
+        }
+        return await self.assignment_repo.create(create_dict)
 
     async def get_assignment(self, assignment_id: int) -> Optional[Assignment]:
         """Get assignment by ID."""
@@ -98,13 +98,13 @@ class AssignmentService:
         if existing:
             return existing
 
-        user_assignment = UserAssignment(
-            user_id=user_id,
-            assignment_id=assignment_id,
-            tenant_id=tenant_id,
-            status="assigned",
-        )
-        return await self.user_assignment_repo.create(user_assignment)
+        assign_dict = {
+            'user_id': user_id,
+            'assignment_id': assignment_id,
+            'tenant_id': tenant_id,
+            'status': 'assigned',
+        }
+        return await self.user_assignment_repo.create(assign_dict)
 
     async def get_user_assignment(
         self, user_id: int, assignment_id: int
@@ -153,18 +153,18 @@ class AssignmentService:
         if is_late:
             return None
 
-        submission = AssignmentSubmission(
-            user_assignment_id=user_assignment.id,
-            tenant_id=user_assignment.tenant_id,
-            file_name=getattr(submission_data, "file_name", None),
-            file_type=getattr(submission_data, "file_type", None),
-            file_size=getattr(submission_data, "file_size", None),
-            s3_key=getattr(submission_data, "s3_key", None),
-            s3_url=getattr(submission_data, "s3_url", None),
-            submission_text=getattr(submission_data, "submission_text", None),
-            submitted_at=now,
-        )
-        await self.submission_repo.create(submission)
+        submission_dict = {
+            'user_assignment_id': user_assignment.id,
+            'tenant_id': user_assignment.tenant_id,
+            'file_name': getattr(submission_data, "file_name", None),
+            'file_type': getattr(submission_data, "file_type", None),
+            'file_size': getattr(submission_data, "file_size", None),
+            's3_key': getattr(submission_data, "s3_key", None),
+            's3_url': getattr(submission_data, "s3_url", None),
+            'submission_text': getattr(submission_data, "submission_text", None),
+            'submitted_at': now,
+        }
+        await self.submission_repo.create(submission_dict)
 
         user_assignment.is_submitted = True
         user_assignment.submitted_at = now
@@ -201,10 +201,10 @@ class AssignmentService:
             )
 
         final_score = grade_data.score - late_penalty
-        final_score = max(0, min(final_score, assignment.max_points))
+        final_score = max(0, min(final_score, assignment.max_score))
 
         user_assignment.score = final_score
-        user_assignment.max_score = assignment.max_points
+        user_assignment.max_score = assignment.max_score
         user_assignment.feedback = grade_data.feedback
         user_assignment.is_graded = True
         user_assignment.graded_by = grader_id

@@ -10,10 +10,9 @@ class AssignmentBase(BaseModel):
 
     title: str
     description: Optional[str] = None
-    course_id: int
+    lesson_id: Optional[int] = None
     due_date: Optional[datetime] = None
-    max_points: int = 100
-    grading_rubric: Optional[str] = None
+    max_score: int = 100
     allow_late_submission: bool = True
     late_penalty_percent: int = 0
 
@@ -30,8 +29,7 @@ class AssignmentUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     due_date: Optional[datetime] = None
-    max_points: Optional[int] = None
-    grading_rubric: Optional[str] = None
+    max_score: Optional[int] = None
     allow_late_submission: Optional[bool] = None
     late_penalty_percent: Optional[int] = None
     is_published: Optional[bool] = None
@@ -41,6 +39,7 @@ class AssignmentResponse(AssignmentBase):
     """Assignment response schema."""
 
     id: int
+    tenant_id: int
     is_published: bool
     created_by: Optional[int]
     created_at: datetime
@@ -66,10 +65,13 @@ class UserAssignmentResponse(UserAssignmentBase):
     """User assignment response schema."""
 
     id: int
+    tenant_id: int
     status: str
-    submitted_at: Optional[datetime] = None
+    is_submitted: bool
+    is_graded: bool
     score: Optional[float] = None
     feedback: Optional[str] = None
+    submitted_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 
@@ -97,7 +99,7 @@ class SubmissionResponse(SubmissionBase):
     id: int
     is_graded: bool
     score: Optional[float] = None
-    max_points: int
+    max_score: int
     feedback: Optional[str] = None
     submitted_at: datetime
     graded_at: Optional[datetime] = None

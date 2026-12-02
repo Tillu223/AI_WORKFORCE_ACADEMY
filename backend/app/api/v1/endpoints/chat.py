@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.database import get_session
+from app.database import get_session
 from app.services.chat import ChatService
 from app.schemas.chat import (
     ChatSessionCreate,
@@ -52,7 +52,7 @@ async def list_user_sessions(
 
 
 @router.get("/sessions/{session_id}", response_model=ChatSessionDetailResponse)
-async def get_session(
+async def get_session_detail(
     session_id: int,
     session: AsyncSession = Depends(get_session),
 ):
