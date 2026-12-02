@@ -1,0 +1,141 @@
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.venv
+venv/
+ENV/
+env/
+.vscode/settings.json
+
+# Node.js / Frontend
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+lerna-debug.log*
+.next/
+out/
+.turbo
+dist/
+build/
+.env*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.code-workspace
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.lcov
+
+# Git
+.git/
+.gitignore
+
+# OS
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+*.pgdump
+
+# Alembic
+versions/__pycache__/
+
+# Temporary files
+*.tmp
+*.temp
+*~
+.#*
+
+# AWS
+.aws/
+aws-credentials
+
+# Secrets and credentials
+secrets.json
+credentials.json
+.vault
+*.pem
+*.key
+
+# Build artifacts
+*.pyc
+*.pyo
+
+# macOS
+.AppleDouble
+.LSOverride
+
+# Windows
+*.exe
+*.dll
+*.pdb
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# Local development
+local_settings.py
+.env.production.local
+
+# Cache
+.cache/
+*.cache
+
+# Lock files (keep for reproducibility, but can be ignored)
+# package-lock.json
+# poetry.lock
