@@ -1,7 +1,7 @@
 """API v1 router setup."""
 
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, users, learning, assessments, assignments
+from app.api.v1.endpoints import auth, users, learning, assessments, assignments, documents
 
 api_router = APIRouter()
 
@@ -11,3 +11,4 @@ api_router.include_router(users.router)
 api_router.include_router(learning.router)
 api_router.include_router(assessments.router)
 api_router.include_router(assignments.router)
+api_router.include_router(documents.router)
