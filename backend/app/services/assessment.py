@@ -102,6 +102,7 @@ class AssessmentService:
         self, user_id: int, assessment_id: int
     ) -> UserAssessment:
         """Start assessment attempt for user."""
+        assessment = await self.get_assessment(assessment_id)
         existing = await self.user_assessment_repo.get_by_user_assessment(
             user_id, assessment_id
         )
@@ -109,7 +110,11 @@ class AssessmentService:
             attempt_data = {
                 "user_id": user_id,
                 "assessment_id": assessment_id,
-                "attempts": 1,
+                "tenant_id": assessment.tenant_id,
+                "score": 0,
+                "max_score": assessment.total_questions * 10,
+                "percentage": 0.0,
+                "is_passed": False,
                 "started_at": datetime.utcnow(),
             }
             return await self.user_assessment_repo.create(attempt_data)
@@ -117,11 +122,11 @@ class AssessmentService:
             return await self.user_assessment_repo.update(
                 existing.id,
                 {
-                    "attempts": existing.attempts + 1,
                     "started_at": datetime.utcnow(),
                     "completed_at": None,
-                    "score": None,
-                    "passed": None,
+                    "score": 0,
+                    "percentage": 0.0,
+                    "is_passed": False,
                 },
             )
 
@@ -145,13 +150,17 @@ class AssessmentService:
                 if answers[question_id] == question.correct_answer:
                     score += question.points
 
-        passed = score >= assessment.passing_score
+        max_score = sum(q.points for q in questions) if questions else 0
+        percentage = (score / max_score * 100) if max_score > 0 else 0.0
+        passed = percentage >= assessment.passing_score
 
         updated = await self.user_assessment_repo.update(
             user_assessment.id,
             {
                 "score": score,
-                "passed": passed,
+                "max_score": max_score,
+                "percentage": percentage,
+                "is_passed": passed,
                 "completed_at": datetime.utcnow(),
             },
         )

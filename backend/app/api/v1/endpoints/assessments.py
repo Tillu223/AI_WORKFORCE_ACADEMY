@@ -4,6 +4,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_session
+from app.auth.dependencies import get_current_user
+from app.models.user import User
 from app.services.assessment import AssessmentService
 from app.schemas.assessment import (
     AssessmentCreate,
@@ -11,16 +13,15 @@ from app.schemas.assessment import (
     AssessmentResponse,
     AssessmentQuestionCreate,
     AssessmentQuestionResponse,
-    AssessmentStartRequest,
     AssessmentSubmitRequest,
     AssessmentResultResponse,
     UserAssessmentResponse,
 )
 
-router = APIRouter(prefix="/api/v1", tags=["assessments"])
+router = APIRouter(prefix="/assessments", tags=["assessments"])
 
 
-@router.get("/assessments", response_model=list[AssessmentResponse])
+@router.get("", response_model=list[AssessmentResponse])
 async def list_assessments(
     course_id: int = Query(..., description="Course ID"),
     skip: int = Query(0, ge=0),
@@ -32,7 +33,7 @@ async def list_assessments(
     return await service.list_assessments(course_id, skip, limit)
 
 
-@router.post("/assessments", response_model=AssessmentResponse)
+@router.post("", response_model=AssessmentResponse)
 async def create_assessment(
     assessment: AssessmentCreate,
     session: AsyncSession = Depends(get_session),
@@ -49,7 +50,7 @@ async def create_assessment(
     )
 
 
-@router.get("/assessments/{assessment_id}", response_model=AssessmentResponse)
+@router.get("/{assessment_id}", response_model=AssessmentResponse)
 async def get_assessment(
     assessment_id: int,
     session: AsyncSession = Depends(get_session),
@@ -62,64 +63,95 @@ async def get_assessment(
     return assessment
 
 
-@router.post("/assessments/{assessment_id}/start", response_model=UserAssessmentResponse)
+@router.post("/{assessment_id}/start", response_model=UserAssessmentResponse)
 async def start_assessment(
     assessment_id: int,
-    user_id: int = Query(..., description="User ID"),
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Start assessment attempt."""
+    """Start assessment attempt.
+
+    Security: User identity is derived from the authenticated JWT token.
+    Users can only start assessments for themselves.
+    """
     service = AssessmentService(session)
     assessment = await service.get_assessment(assessment_id)
     if not assessment:
         raise HTTPException(status_code=404, detail="Assessment not found")
 
-    return await service.start_assessment(user_id, assessment_id)
+    # Tenant isolation: verify assessment belongs to user's tenant
+    if assessment.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=403, detail="Access denied: assessment not in your tenant")
+
+    return await service.start_assessment(current_user.id, assessment_id)
 
 
-@router.post("/assessments/{assessment_id}/submit", response_model=AssessmentResultResponse)
+@router.post("/{assessment_id}/submit", response_model=AssessmentResultResponse)
 async def submit_assessment(
     assessment_id: int,
     request: AssessmentSubmitRequest,
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Submit assessment."""
+    """Submit assessment.
+
+    Security: User identity is derived from the authenticated JWT token.
+    Users can only submit assessments for themselves.
+    """
     service = AssessmentService(session)
     assessment = await service.get_assessment(assessment_id)
     if not assessment:
         raise HTTPException(status_code=404, detail="Assessment not found")
 
+    # Tenant isolation: verify assessment belongs to user's tenant
+    if assessment.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=403, detail="Access denied: assessment not in your tenant")
+
     try:
         result = await service.submit_assessment(
-            request.user_id, assessment_id, request.answers
+            current_user.id, assessment_id, request.answers
         )
         return AssessmentResultResponse(
             user_id=result.user_id,
             assessment_id=assessment_id,
             score=result.score,
-            passed=result.passed,
-            total_points=assessment.total_points,
+            passed=result.is_passed,
+            total_points=result.max_score,
             completed_at=result.completed_at,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.get("/assessments/{assessment_id}/results", response_model=UserAssessmentResponse)
+@router.get("/{assessment_id}/results", response_model=UserAssessmentResponse)
 async def get_assessment_results(
     assessment_id: int,
-    user_id: int = Query(..., description="User ID"),
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Get user's assessment results."""
+    """Get user's assessment results.
+
+    Security: User identity is derived from the authenticated JWT token.
+    Users can only view their own assessment results.
+    """
     service = AssessmentService(session)
-    result = await service.get_user_results(user_id, assessment_id)
+
+    # First verify the assessment exists and belongs to user's tenant
+    assessment = await service.get_assessment(assessment_id)
+    if not assessment:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+
+    # Tenant isolation
+    if assessment.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=403, detail="Access denied: assessment not in your tenant")
+
+    result = await service.get_user_results(current_user.id, assessment_id)
     if not result:
         raise HTTPException(status_code=404, detail="Assessment result not found")
     return result
 
 
-@router.put("/assessments/{assessment_id}", response_model=AssessmentResponse)
+@router.put("/{assessment_id}", response_model=AssessmentResponse)
 async def update_assessment(
     assessment_id: int,
     update_data: AssessmentUpdate,
@@ -135,7 +167,7 @@ async def update_assessment(
     return assessment
 
 
-@router.post("/assessments/{assessment_id}/publish", response_model=AssessmentResponse)
+@router.post("/{assessment_id}/publish", response_model=AssessmentResponse)
 async def publish_assessment(
     assessment_id: int,
     session: AsyncSession = Depends(get_session),
@@ -148,7 +180,7 @@ async def publish_assessment(
     return assessment
 
 
-@router.delete("/assessments/{assessment_id}")
+@router.delete("/{assessment_id}")
 async def delete_assessment(
     assessment_id: int,
     session: AsyncSession = Depends(get_session),
@@ -161,7 +193,7 @@ async def delete_assessment(
     return {"message": "Assessment deleted"}
 
 
-@router.post("/assessments/{assessment_id}/questions", response_model=AssessmentQuestionResponse)
+@router.post("/{assessment_id}/questions", response_model=AssessmentQuestionResponse)
 async def add_assessment_question(
     assessment_id: int,
     question: AssessmentQuestionCreate,

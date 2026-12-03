@@ -4,10 +4,28 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_session
-from app.schemas.user import UserResponse, UserUpdate
+from app.schemas.user import UserResponse, UserUpdate, UserWithRolesResponse
 from app.services.user import UserService
+from app.auth.dependencies import get_current_user
+from app.models.user import User
+from app.repositories.user import UserRepository
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get("/me", response_model=UserWithRolesResponse)
+async def get_current_user_profile(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> UserWithRolesResponse:
+    """Get the current authenticated user's profile with roles."""
+    repo = UserRepository(session)
+    user_with_roles = await repo.get_with_roles(current_user.id)
+
+    if not user_with_roles:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return user_with_roles
 
 
 @router.get("/{user_id}", response_model=UserResponse)

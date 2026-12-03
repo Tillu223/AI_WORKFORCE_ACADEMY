@@ -52,3 +52,13 @@ class UserRepository(BaseRepository[User]):
             select(self.model).where(self.model.username == username)
         )
         return result.scalars().first() is not None
+
+    async def get_with_roles(self, user_id: int) -> Optional[User]:
+        """Get user by ID with roles eagerly loaded."""
+        from sqlalchemy.orm import selectinload
+        result = await self.session.execute(
+            select(self.model)
+            .options(selectinload(self.model.roles))
+            .where(self.model.id == user_id)
+        )
+        return result.scalars().first()

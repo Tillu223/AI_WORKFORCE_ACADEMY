@@ -91,13 +91,12 @@ class UserAssessmentResponse(UserAssessmentBase):
     """User assessment response schema."""
 
     id: int
-    score: Optional[float] = None
-    passed: Optional[bool] = None
-    attempts: int
+    score: Optional[int] = None
+    max_score: Optional[int] = None
+    percentage: Optional[float] = None
+    is_passed: Optional[bool] = None
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
-    created_at: datetime
-    updated_at: datetime
 
     class Config:
         """Pydantic config."""
@@ -105,18 +104,13 @@ class UserAssessmentResponse(UserAssessmentBase):
         from_attributes = True
 
 
-class AssessmentStartRequest(BaseModel):
-    """Request to start assessment."""
-
-    user_id: int
-    assessment_id: int
-
-
 class AssessmentSubmitRequest(BaseModel):
-    """Request to submit assessment."""
+    """Request to submit assessment.
 
-    user_id: int
-    assessment_id: int
+    Note: user_id is no longer accepted from the client.
+    It is derived from the authenticated JWT token for security.
+    """
+
     answers: dict  # {question_id: answer}
 
 

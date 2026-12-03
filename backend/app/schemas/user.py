@@ -1,7 +1,7 @@
 """User schemas."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 from pydantic import BaseModel, EmailStr
 
 
@@ -29,12 +29,43 @@ class UserUpdate(BaseModel):
     department: Optional[str] = None
 
 
+class RoleResponse(BaseModel):
+    """Role response schema."""
+
+    id: int
+    name: str
+    description: Optional[str] = None
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
 class UserResponse(UserBase):
     """User response schema."""
 
     id: int
     is_active: bool
     is_verified: bool
+    created_at: datetime
+    updated_at: datetime
+    last_login: Optional[datetime] = None
+
+    class Config:
+        """Pydantic config."""
+
+        from_attributes = True
+
+
+class UserWithRolesResponse(UserBase):
+    """User response schema with roles and tenant_id."""
+
+    id: int
+    tenant_id: int
+    is_active: bool
+    is_verified: bool
+    roles: List[RoleResponse] = []
     created_at: datetime
     updated_at: datetime
     last_login: Optional[datetime] = None
