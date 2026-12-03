@@ -17,8 +17,8 @@ import type {
   MentorDashboardStats,
   TraineeInfo,
   PendingAssignmentReview,
-  MentorFeedback,
-  SupportRequest,
+  MentorFeedbackResponse,
+  SupportRequestMentorResponse,
   MentorActivity,
 } from "@/types/mentor";
 
@@ -26,8 +26,8 @@ interface DashboardState {
   stats: MentorDashboardStats | null;
   trainees: TraineeInfo[];
   pendingReviews: PendingAssignmentReview[];
-  feedbackHistory: MentorFeedback[];
-  supportRequests: SupportRequest[];
+  feedbackHistory: MentorFeedbackResponse[];
+  supportRequests: SupportRequestMentorResponse[];
   recentActivity: MentorActivity[];
 }
 
@@ -85,8 +85,8 @@ export default function MentorDashboardPage() {
       mentorService.getStats(tenantId),
       mentorService.getTrainees(tenantId),
       mentorService.getPendingAssignmentReviews(tenantId),
-      mentorService.getFeedback(tenantId),
-      mentorService.getSupportRequests(tenantId),
+      mentorService.getMyFeedback(),
+      mentorService.getMySupportRequests(),
       mentorService.getActivity(tenantId),
     ]);
 

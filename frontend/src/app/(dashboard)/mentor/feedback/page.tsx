@@ -5,19 +5,18 @@ import { Card, CardHeader, CardTitle, CardContent, Avatar, Badge, Skeleton } fro
 import { ChatBubbleLeftRightIcon } from "@heroicons/react/24/outline";
 import { mentorService } from "@/services/mentorService";
 import { useAuthStore } from "@/stores";
-import type { MentorFeedback } from "@/types/mentor";
+import type { MentorFeedbackResponse } from "@/types/mentor";
 
 export default function MentorFeedbackPage() {
-  const { user } = useAuthStore();
-  const tenantId = user?.tenant_id ?? 1;
-  const [feedbackHistory, setFeedbackHistory] = useState<MentorFeedback[]>([]);
+  useAuthStore();
+  const [feedbackHistory, setFeedbackHistory] = useState<MentorFeedbackResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchFeedback = useCallback(async () => {
     try {
       setIsLoading(true);
-      const data = await mentorService.getFeedback(tenantId);
+      const data = await mentorService.getMyFeedback();
       setFeedbackHistory(data);
       setError(null);
     } catch (err) {
@@ -26,7 +25,7 @@ export default function MentorFeedbackPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [tenantId]);
+  }, []);
 
   useEffect(() => {
     fetchFeedback();
@@ -109,7 +108,7 @@ export default function MentorFeedbackPage() {
                     key={feedback.id}
                     className="flex gap-4 rounded-lg border border-secondary-200 p-4"
                   >
-                    <Avatar fallback={feedback.trainee_name} size="md" />
+                    <Avatar fallback={feedback.trainee_name ?? undefined} size="md" />
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <p className="font-medium text-secondary-900">{feedback.trainee_name}</p>

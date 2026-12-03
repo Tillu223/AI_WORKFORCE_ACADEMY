@@ -19,6 +19,13 @@ logger = logging.getLogger(__name__)
 engine = None
 async_session_maker = None
 
+def _get_async_database_url(url: str) -> str:
+    """Convert database URL to async format for asyncpg."""
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    return url
+
+
 def _init_engine():
     """Initialize async engine and session maker."""
     global engine, async_session_maker
@@ -26,15 +33,17 @@ def _init_engine():
     if engine is not None:
         return
 
+    database_url = _get_async_database_url(settings.DATABASE_URL)
+
     engine = create_async_engine(
-        settings.DATABASE_URL,
+        database_url,
         echo=settings.DATABASE_ECHO,
         pool_size=settings.DATABASE_POOL_SIZE,
         max_overflow=settings.DATABASE_MAX_OVERFLOW,
-        pool_pre_ping=True,  # Verify connections are live before reusing
+        pool_pre_ping=True,
         connect_args={
-            "timeout": 10,
             "server_settings": {"application_name": "aiwa_backend"},
+            "command_timeout": 30,
         },
     )
 

@@ -1,7 +1,8 @@
 """Application configuration."""
 
 from pydantic_settings import BaseSettings
-from typing import Optional
+from pydantic import field_validator
+from typing import Optional, List, Union
 
 
 class Settings(BaseSettings):
@@ -43,24 +44,32 @@ class Settings(BaseSettings):
     # RAG
     CHUNK_SIZE: int = 1024
     CHUNK_OVERLAP: int = 256
-    PGVECTOR_DIMENSION: int = 1536
+    PGVECTOR_DIMENSION: int = 1024  # Titan Embed v2 produces 1024-dim vectors
     SIMILARITY_THRESHOLD: float = 0.7
 
     # Authentication
     AUTH_PROVIDER: str = "microsoft-entra-id"
 
-    # CORS
-    CORS_ORIGINS: list = ["http://localhost:3000", "http://localhost:3001"]
+    # CORS (accepts comma-separated string or list)
+    CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:3001"]
     CORS_CREDENTIALS: bool = True
 
     # Logging
     LOG_LEVEL: str = "INFO"
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
+        if isinstance(v, str):
+            return [origin.strip() for origin in v.split(",") if origin.strip()]
+        return v
 
     class Config:
         """Pydantic config."""
 
         env_file = ".env"
         case_sensitive = True
+        extra = "ignore"
 
 
 settings = Settings()

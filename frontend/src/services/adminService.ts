@@ -89,19 +89,27 @@ export const adminService = {
     await api.delete(`/users/${userId}`);
   },
 
-  async getTenants(): Promise<Tenant[]> {
-    console.warn("adminService.getTenants: API not implemented");
-    return [];
+  // =========================================================================
+  // Organization & Tenant Management (Phase 10D)
+  // =========================================================================
+
+  async getTenants(skip = 0, limit = 100): Promise<Tenant[]> {
+    const response = await api.get<Tenant[]>("/organizations/tenants", {
+      params: { skip, limit },
+    });
+    return response.data;
   },
 
   async getTenant(_tenantId: number): Promise<Tenant | null> {
-    console.warn("adminService.getTenant: API not implemented");
+    console.warn("adminService.getTenant: Single tenant API not available, use getTenants");
     return null;
   },
 
-  async getTenantStats(_tenantId: number): Promise<TenantStats | null> {
-    console.warn("adminService.getTenantStats: API not implemented");
-    return null;
+  async getTenantStats(tenantId: number): Promise<TenantStats | null> {
+    const response = await api.get<TenantStats>(
+      `/organizations/tenants/${tenantId}/stats`
+    );
+    return response.data;
   },
 
   async createTenant(_data: TenantCreateRequest): Promise<Tenant> {
@@ -150,9 +158,15 @@ export const adminService = {
     }));
   },
 
-  async getMentors(_tenantId: number): Promise<MentorOverview[]> {
-    console.warn("adminService.getMentors: Mentor listing API not implemented");
-    return [];
+  // =========================================================================
+  // Mentor Oversight (Phase 10D)
+  // =========================================================================
+
+  async getMentors(skip = 0, limit = 100): Promise<MentorOverview[]> {
+    const response = await api.get<MentorOverview[]>("/admin/mentors/overview", {
+      params: { skip, limit },
+    });
+    return response.data;
   },
 
   async getMentorDetails(_userId: number): Promise<MentorOverview | null> {

@@ -12,6 +12,20 @@ import type {
   ChatSessionDetail,
   ChatCompletionRequest,
   ChatCompletionResponse,
+  CourseEnrollment,
+  CourseEnrollmentWithDetails,
+  LearningPathEnrollment,
+  LearningPathEnrollmentWithDetails,
+  MyEnrollments,
+  EnrollmentCheckResponse,
+  // Phase 7.9.2: Assignment Submission History
+  MyAssignmentSubmission,
+  // Phase 7.9.3: Assessment Results History
+  MyAssessmentResult,
+  // Phase 7.9.4: Course Progress Tracking
+  LessonProgress,
+  CourseProgress,
+  OverallProgress,
 } from "@/types/learning";
 
 export const learningService = {
@@ -22,10 +36,13 @@ export const learningService = {
     return response.data;
   },
 
-  async enrollInPath(pathId: number, userId: number): Promise<void> {
-    await api.post(`/learning-paths/${pathId}/enroll`, null, {
-      params: { user_id: userId },
-    });
+  /**
+   * @deprecated Use enrollmentService.enrollInLearningPath() instead.
+   * This method is kept for backwards compatibility but should not be used.
+   */
+  async enrollInPath(pathId: number, _userId: number): Promise<void> {
+    // Security: User ID is now derived from JWT token, not client-supplied
+    await api.post(`/enrollments/learning-paths/${pathId}`);
   },
 
   async getLearningPath(pathId: number): Promise<LearningPathWithCourses> {
@@ -170,5 +187,185 @@ export const chatService = {
     await api.delete(`/chat/sessions/${sessionId}`, {
       params: { tenant_id: tenantId },
     });
+  },
+};
+
+/**
+ * Enrollment service for secure enrollment operations.
+ * Phase 7.9.1: User identity is derived from JWT token, never client-supplied.
+ */
+export const enrollmentService = {
+  // =========================================================================
+  // Learning Path Enrollments
+  // =========================================================================
+
+  async getMyEnrollments(): Promise<MyEnrollments> {
+    const response = await api.get<MyEnrollments>("/enrollments/me");
+    return response.data;
+  },
+
+  async getMyLearningPathEnrollments(): Promise<LearningPathEnrollmentWithDetails[]> {
+    const response = await api.get<LearningPathEnrollmentWithDetails[]>(
+      "/enrollments/learning-paths"
+    );
+    return response.data;
+  },
+
+  async enrollInLearningPath(learningPathId: number): Promise<LearningPathEnrollment> {
+    const response = await api.post<LearningPathEnrollment>(
+      `/enrollments/learning-paths/${learningPathId}`
+    );
+    return response.data;
+  },
+
+  async unenrollFromLearningPath(learningPathId: number): Promise<void> {
+    await api.delete(`/enrollments/learning-paths/${learningPathId}`);
+  },
+
+  async getLearningPathEnrollment(
+    learningPathId: number
+  ): Promise<LearningPathEnrollment> {
+    const response = await api.get<LearningPathEnrollment>(
+      `/enrollments/learning-paths/${learningPathId}`
+    );
+    return response.data;
+  },
+
+  async checkLearningPathEnrollment(
+    learningPathId: number
+  ): Promise<EnrollmentCheckResponse> {
+    const response = await api.get<EnrollmentCheckResponse>(
+      `/enrollments/learning-paths/${learningPathId}/check`
+    );
+    return response.data;
+  },
+
+  // =========================================================================
+  // Course Enrollments
+  // =========================================================================
+
+  async getMyCourseEnrollments(): Promise<CourseEnrollmentWithDetails[]> {
+    const response = await api.get<CourseEnrollmentWithDetails[]>(
+      "/enrollments/courses"
+    );
+    return response.data;
+  },
+
+  async enrollInCourse(courseId: number): Promise<CourseEnrollment> {
+    const response = await api.post<CourseEnrollment>(
+      `/enrollments/courses/${courseId}`
+    );
+    return response.data;
+  },
+
+  async unenrollFromCourse(courseId: number): Promise<void> {
+    await api.delete(`/enrollments/courses/${courseId}`);
+  },
+
+  async getCourseEnrollment(courseId: number): Promise<CourseEnrollment> {
+    const response = await api.get<CourseEnrollment>(
+      `/enrollments/courses/${courseId}`
+    );
+    return response.data;
+  },
+
+  async checkCourseEnrollment(courseId: number): Promise<EnrollmentCheckResponse> {
+    const response = await api.get<EnrollmentCheckResponse>(
+      `/enrollments/courses/${courseId}/check`
+    );
+    return response.data;
+  },
+};
+
+/**
+ * Progress service for tracking learning progress.
+ * Phases 7.9.2, 7.9.3, 7.9.4: User identity is derived from JWT token.
+ */
+export const progressService = {
+  // =========================================================================
+  // Phase 7.9.4: Lesson Progress Tracking
+  // =========================================================================
+
+  async markLessonComplete(lessonId: number): Promise<LessonProgress> {
+    const response = await api.post<LessonProgress>(
+      `/progress/lessons/${lessonId}/complete`
+    );
+    return response.data;
+  },
+
+  async markLessonIncomplete(lessonId: number): Promise<LessonProgress> {
+    const response = await api.post<LessonProgress>(
+      `/progress/lessons/${lessonId}/incomplete`
+    );
+    return response.data;
+  },
+
+  async getLessonProgress(lessonId: number): Promise<LessonProgress | null> {
+    try {
+      const response = await api.get<LessonProgress>(
+        `/progress/lessons/${lessonId}`
+      );
+      return response.data;
+    } catch {
+      return null;
+    }
+  },
+
+  async getCourseProgress(courseId: number): Promise<CourseProgress> {
+    const response = await api.get<CourseProgress>(
+      `/progress/courses/${courseId}`
+    );
+    return response.data;
+  },
+
+  async getOverallProgress(): Promise<OverallProgress> {
+    const response = await api.get<OverallProgress>("/progress/me");
+    return response.data;
+  },
+
+  // =========================================================================
+  // Phase 7.9.2: Assignment Submission History
+  // =========================================================================
+
+  async getMySubmissions(
+    skip = 0,
+    limit = 100
+  ): Promise<MyAssignmentSubmission[]> {
+    const response = await api.get<MyAssignmentSubmission[]>(
+      "/assignments/me/submissions",
+      { params: { skip, limit } }
+    );
+    return response.data;
+  },
+
+  async getMyAssignmentSubmission(
+    assignmentId: number
+  ): Promise<MyAssignmentSubmission> {
+    const response = await api.get<MyAssignmentSubmission>(
+      `/assignments/${assignmentId}/me`
+    );
+    return response.data;
+  },
+
+  // =========================================================================
+  // Phase 7.9.3: Assessment Results History
+  // =========================================================================
+
+  async getMyAssessmentResults(
+    skip = 0,
+    limit = 100
+  ): Promise<MyAssessmentResult[]> {
+    const response = await api.get<MyAssessmentResult[]>(
+      "/assessments/me/results",
+      { params: { skip, limit } }
+    );
+    return response.data;
+  },
+
+  async getMyAssessmentHistory(assessmentId: number): Promise<MyAssessmentResult> {
+    const response = await api.get<MyAssessmentResult>(
+      `/assessments/${assessmentId}/me/history`
+    );
+    return response.data;
   },
 };

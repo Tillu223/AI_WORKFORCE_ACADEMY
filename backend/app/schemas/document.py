@@ -98,10 +98,9 @@ class DocumentEmbeddingResponse(DocumentEmbeddingBase):
 
 
 class DocumentSearchRequest(BaseModel):
-    """Document search request."""
+    """Document search request (tenant_id derived from JWT)."""
 
     query: str
-    tenant_id: int
     top_k: int = 5
     score_threshold: float = 0.0
 

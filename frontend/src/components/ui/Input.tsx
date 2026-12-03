@@ -22,6 +22,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(({ className, label, erro
         type={type}
         id={inputId}
         ref={ref}
+        suppressHydrationWarning
         className={cn(
           "flex h-10 w-full rounded-lg border border-secondary-300 bg-white px-3 py-2 text-sm",
           "placeholder:text-secondary-400",

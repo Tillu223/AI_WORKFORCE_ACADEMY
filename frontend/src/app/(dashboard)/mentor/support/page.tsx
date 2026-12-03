@@ -7,12 +7,11 @@ import { mentorService } from "@/services/mentorService";
 import { useAuthStore } from "@/stores";
 import { ROUTES } from "@/lib/constants";
 import Link from "next/link";
-import type { SupportRequest } from "@/types/mentor";
+import type { SupportRequestMentorResponse } from "@/types/mentor";
 
 export default function MentorSupportPage() {
-  const { user } = useAuthStore();
-  const tenantId = user?.tenant_id ?? 1;
-  const [supportRequests, setSupportRequests] = useState<SupportRequest[]>([]);
+  useAuthStore();
+  const [supportRequests, setSupportRequests] = useState<SupportRequestMentorResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -20,7 +19,7 @@ export default function MentorSupportPage() {
   const fetchSupportRequests = useCallback(async () => {
     try {
       setIsLoading(true);
-      const data = await mentorService.getSupportRequests(tenantId);
+      const data = await mentorService.getMySupportRequests();
       setSupportRequests(data);
       setError(null);
     } catch (err) {
@@ -29,7 +28,7 @@ export default function MentorSupportPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [tenantId]);
+  }, []);
 
   useEffect(() => {
     fetchSupportRequests();
@@ -148,7 +147,7 @@ export default function MentorSupportPage() {
                         </Badge>
                       </div>
                     </div>
-                    <p className="mt-3 text-secondary-700">{request.description}</p>
+                    <p className="mt-3 text-secondary-700">{request.content}</p>
                     <div className="mt-3 flex items-center justify-between text-sm">
                       <span className="text-secondary-500">
                         Created: {formatDate(request.created_at)}

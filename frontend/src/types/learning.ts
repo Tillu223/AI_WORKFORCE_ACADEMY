@@ -211,3 +211,152 @@ export interface MentorInfo {
   meeting_link?: string;
   available_hours?: string;
 }
+
+// Phase 7.9.1: Enrollment types
+export type EnrollmentStatus = "enrolled" | "completed" | "dropped";
+
+export interface CourseEnrollment {
+  id: number;
+  tenant_id: number;
+  user_id: number;
+  course_id: number;
+  status: EnrollmentStatus;
+  enrolled_at: string;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CourseEnrollmentWithDetails extends CourseEnrollment {
+  course_title: string;
+  course_description: string;
+  learning_path_id: number;
+  learning_path_title: string;
+}
+
+export interface LearningPathEnrollment {
+  id: number;
+  tenant_id: number;
+  user_id: number;
+  learning_path_id: number;
+  status: EnrollmentStatus;
+  enrolled_at: string;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LearningPathEnrollmentWithDetails extends LearningPathEnrollment {
+  learning_path_title: string;
+  learning_path_description: string;
+  difficulty_level: string;
+  estimated_hours: number;
+  course_count: number;
+  courses_completed: number;
+  progress_percentage: number;
+}
+
+export interface MyEnrollments {
+  learning_paths: LearningPathEnrollmentWithDetails[];
+  courses: CourseEnrollmentWithDetails[];
+}
+
+export interface EnrollmentCheckResponse {
+  enrolled: boolean;
+}
+
+// Phase 7.9.2: Assignment Submission History
+export interface AssignmentSubmissionHistoryItem {
+  id: number;
+  user_assignment_id: number;
+  tenant_id: number;
+  file_name: string | null;
+  file_type: string | null;
+  file_size: number | null;
+  s3_key: string | null;
+  s3_url: string | null;
+  submission_text: string | null;
+  submitted_at: string;
+  created_at: string;
+}
+
+export interface MyAssignmentSubmission {
+  assignment_id: number;
+  assignment_title: string;
+  status: string;
+  is_submitted: boolean;
+  is_graded: boolean;
+  score: number | null;
+  max_score: number | null;
+  feedback: string | null;
+  submitted_at: string | null;
+  graded_at: string | null;
+  submission_count: number;
+  submissions: AssignmentSubmissionHistoryItem[];
+}
+
+// Phase 7.9.3: Assessment Results History
+export interface AssessmentAttemptHistory {
+  id: number;
+  tenant_id: number;
+  user_id: number;
+  assessment_id: number;
+  score: number;
+  max_score: number;
+  percentage: number;
+  is_passed: boolean;
+  started_at: string | null;
+  completed_at: string | null;
+  time_taken: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MyAssessmentResult {
+  assessment_id: number;
+  assessment_title: string;
+  passing_score: number;
+  total_points: number;
+  attempts: AssessmentAttemptHistory[];
+  best_score: number | null;
+  best_percentage: number | null;
+  is_passed: boolean;
+  total_attempts: number;
+}
+
+// Phase 7.9.4: Course Progress Tracking
+export interface LessonProgress {
+  id: number;
+  tenant_id: number;
+  user_id: number;
+  lesson_id: number;
+  course_id: number;
+  is_completed: boolean;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LessonProgressWithDetails extends LessonProgress {
+  lesson_title: string;
+  lesson_content_type: string;
+  lesson_sequence_order: number;
+  module_id: number;
+  module_title: string;
+}
+
+export interface CourseProgress {
+  course_id: number;
+  course_title: string;
+  total_lessons: number;
+  completed_lessons: number;
+  progress_percentage: number;
+  lesson_progress: LessonProgressWithDetails[];
+}
+
+export interface OverallProgress {
+  total_courses_enrolled: number;
+  total_courses_completed: number;
+  total_lessons_completed: number;
+  courses_progress: CourseProgress[];
+}

@@ -24,8 +24,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
-    # Database Configuration
-    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/ai_workforce_academy"
+    # Database Configuration (Supabase PostgreSQL or local)
+    # Note: postgresql:// URLs are auto-converted to postgresql+asyncpg:// at runtime
+    DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/ai_workforce_academy"
     DATABASE_ECHO: bool = False
     DATABASE_POOL_SIZE: int = 20
     DATABASE_MAX_OVERFLOW: int = 10
@@ -47,7 +48,7 @@ class Settings(BaseSettings):
     # RAG Configuration
     CHUNK_SIZE: int = 1024
     CHUNK_OVERLAP: int = 256
-    PGVECTOR_DIMENSION: int = 1536
+    PGVECTOR_DIMENSION: int = 1024  # Titan Embed v2 produces 1024-dim vectors
     SIMILARITY_THRESHOLD: float = 0.7
     RAG_ENABLED: bool = True
 

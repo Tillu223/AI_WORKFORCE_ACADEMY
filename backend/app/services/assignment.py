@@ -224,3 +224,76 @@ class AssignmentService:
         return await self.user_assignment_repo.get_assignment_submissions(
             assignment_id, tenant_id, skip, limit
         )
+
+    # Phase 7.9.2: Assignment Submission History
+    async def get_user_submission_history(
+        self, user, skip: int = 0, limit: int = 100
+    ) -> list[dict]:
+        """Get user's submission history for all assignments.
+
+        Security: User identity comes from the authenticated User object.
+        """
+        from sqlalchemy import select
+        from sqlalchemy.orm import joinedload
+
+        user_assignments = await self.user_assignment_repo.get_user_assignments(
+            user.id, user.tenant_id, skip, limit
+        )
+
+        results = []
+        for ua in user_assignments:
+            assignment = await self.assignment_repo.get(ua.assignment_id)
+            submissions = await self.submission_repo.get_submission_history(ua.id)
+
+            results.append({
+                "assignment_id": ua.assignment_id,
+                "assignment_title": assignment.title if assignment else "Unknown",
+                "status": ua.status,
+                "is_submitted": ua.is_submitted,
+                "is_graded": ua.is_graded,
+                "score": ua.score,
+                "max_score": ua.max_score,
+                "feedback": ua.feedback,
+                "submitted_at": ua.submitted_at,
+                "graded_at": ua.graded_at,
+                "submission_count": len(submissions),
+                "submissions": submissions,
+            })
+
+        return results
+
+    async def get_user_assignment_submission(
+        self, user, assignment_id: int
+    ) -> Optional[dict]:
+        """Get user's submission for a specific assignment.
+
+        Security: User identity comes from the authenticated User object.
+        """
+        user_assignment = await self.user_assignment_repo.get_by_user_assignment(
+            user.id, assignment_id
+        )
+        if not user_assignment:
+            return None
+
+        if user_assignment.tenant_id != user.tenant_id:
+            raise PermissionError("Cannot access submission from another tenant")
+
+        assignment = await self.assignment_repo.get(assignment_id)
+        submissions = await self.submission_repo.get_submission_history(
+            user_assignment.id
+        )
+
+        return {
+            "assignment_id": assignment_id,
+            "assignment_title": assignment.title if assignment else "Unknown",
+            "status": user_assignment.status,
+            "is_submitted": user_assignment.is_submitted,
+            "is_graded": user_assignment.is_graded,
+            "score": user_assignment.score,
+            "max_score": user_assignment.max_score,
+            "feedback": user_assignment.feedback,
+            "submitted_at": user_assignment.submitted_at,
+            "graded_at": user_assignment.graded_at,
+            "submission_count": len(submissions),
+            "submissions": submissions,
+        }

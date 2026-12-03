@@ -29,8 +29,13 @@ class AssessmentService:
         passing_score: float,
         total_points: int,
         time_limit_minutes: Optional[int] = None,
+        tenant_id: Optional[int] = None,
     ) -> Assessment:
-        """Create a new assessment."""
+        """Create a new assessment.
+
+        Security: tenant_id should be derived from the authenticated user's JWT,
+        not from client-supplied data.
+        """
         assessment_data = {
             "course_id": course_id,
             "title": title,
@@ -40,6 +45,8 @@ class AssessmentService:
             "time_limit_minutes": time_limit_minutes,
             "is_published": False,
         }
+        if tenant_id is not None:
+            assessment_data["tenant_id"] = tenant_id
         return await self.assessment_repo.create(assessment_data)
 
     async def get_assessment(self, assessment_id: int) -> Optional[Assessment]:
@@ -181,3 +188,78 @@ class AssessmentService:
     async def get_user_failed(self, user_id: int, skip: int = 0, limit: int = 100):
         """Get assessments failed by user."""
         return await self.user_assessment_repo.get_failed(user_id, skip, limit)
+
+    # Phase 7.9.3: Assessment Results History
+    async def get_user_assessment_history(
+        self, user, skip: int = 0, limit: int = 100
+    ) -> list[dict]:
+        """Get user's assessment results history.
+
+        Security: User identity comes from the authenticated User object.
+        """
+        from collections import defaultdict
+
+        all_attempts = await self.user_assessment_repo.get_user_all_assessments(
+            user.id, user.tenant_id, skip, limit
+        )
+
+        assessments_by_id = defaultdict(list)
+        for attempt in all_attempts:
+            assessments_by_id[attempt.assessment_id].append(attempt)
+
+        results = []
+        for assessment_id, attempts in assessments_by_id.items():
+            assessment = await self.get_assessment(assessment_id)
+            if not assessment:
+                continue
+
+            best_attempt = max(attempts, key=lambda a: a.score) if attempts else None
+
+            results.append({
+                "assessment_id": assessment_id,
+                "assessment_title": assessment.title,
+                "passing_score": assessment.passing_score,
+                "total_points": assessment.total_questions,
+                "attempts": attempts,
+                "best_score": best_attempt.score if best_attempt else None,
+                "best_percentage": best_attempt.percentage if best_attempt else None,
+                "is_passed": any(a.is_passed for a in attempts),
+                "total_attempts": len(attempts),
+            })
+
+        return results
+
+    async def get_user_assessment_attempt_history(
+        self, user, assessment_id: int
+    ) -> Optional[dict]:
+        """Get user's attempt history for a specific assessment.
+
+        Security: User identity comes from the authenticated User object.
+        """
+        attempts = await self.user_assessment_repo.get_user_assessment_attempts(
+            user.id, assessment_id
+        )
+        if not attempts:
+            return None
+
+        for attempt in attempts:
+            if attempt.tenant_id != user.tenant_id:
+                raise PermissionError("Cannot access attempts from another tenant")
+
+        assessment = await self.get_assessment(assessment_id)
+        if not assessment:
+            return None
+
+        best_attempt = max(attempts, key=lambda a: a.score) if attempts else None
+
+        return {
+            "assessment_id": assessment_id,
+            "assessment_title": assessment.title,
+            "passing_score": assessment.passing_score,
+            "total_points": assessment.total_questions,
+            "attempts": attempts,
+            "best_score": best_attempt.score if best_attempt else None,
+            "best_percentage": best_attempt.percentage if best_attempt else None,
+            "is_passed": any(a.is_passed for a in attempts),
+            "total_attempts": len(attempts),
+        }

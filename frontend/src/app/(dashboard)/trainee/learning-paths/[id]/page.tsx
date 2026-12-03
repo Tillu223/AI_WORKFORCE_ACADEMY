@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/stores";
-import { learningService } from "@/services/learningService";
+import { learningService, enrollmentService } from "@/services/learningService";
 import {
   Card,
   CardHeader,
@@ -48,8 +48,13 @@ export default function LearningPathDetailPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const pathData = await learningService.getLearningPath(pathId);
+        // Load path data and check enrollment status in parallel
+        const [pathData, enrollmentCheck] = await Promise.all([
+          learningService.getLearningPath(pathId),
+          enrollmentService.checkLearningPathEnrollment(pathId).catch(() => ({ enrolled: false })),
+        ]);
         setPath(pathData);
+        setIsEnrolled(enrollmentCheck.enrolled);
       } catch (err) {
         setError("Failed to load learning path details");
         console.error(err);
@@ -66,7 +71,8 @@ export default function LearningPathDetailPage() {
 
     setIsEnrolling(true);
     try {
-      await learningService.enrollInPath(path.id, user.id);
+      // Security: User ID is derived from JWT token, not passed from client
+      await enrollmentService.enrollInLearningPath(path.id);
       setIsEnrolled(true);
     } catch (err) {
       setError("Failed to enroll in learning path");

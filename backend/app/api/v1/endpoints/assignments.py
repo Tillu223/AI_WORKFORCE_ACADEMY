@@ -1,4 +1,12 @@
-"""Assignment endpoints."""
+"""Assignment endpoints.
+
+Phase 9A Security Remediation:
+- All endpoints require authentication via JWT token
+- User/tenant identity derived from get_current_user dependency
+- Admin/instructor role required for assignment management
+- Tenant isolation enforced at all data access points
+- Never trust client-supplied user_id or tenant_id
+"""
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,36 +22,56 @@ from app.schemas.assignment import (
     AssignmentResponse,
     UserAssignmentCreate,
     UserAssignmentResponse,
-    SubmissionCreate,
+    SubmissionRequest,
     SubmissionGradeRequest,
     AssignmentStatsResponse,
 )
+from app.schemas.progress import MyAssignmentSubmissionResponse, AssignmentSubmissionHistoryItem
 
 router = APIRouter(prefix="/assignments", tags=["assignments"])
 
 
+def require_instructor(current_user: User = Depends(get_current_user)) -> User:
+    """Verify user has instructor or admin role for assignment management."""
+    allowed_roles = ("admin", "instructor", "mentor")
+    has_role = any(role.name in allowed_roles for role in current_user.roles)
+    if not has_role:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Instructor or Admin role required for this operation",
+        )
+    return current_user
+
+
 @router.get("", response_model=list[AssignmentResponse])
 async def list_assignments(
-    tenant_id: int = Query(...),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """List assignments for tenant."""
+    """List assignments for authenticated user's tenant.
+
+    Security: Requires authentication. Tenant ID derived from JWT.
+    """
     service = AssignmentService(session)
-    return await service.get_tenant_assignments(tenant_id, skip, limit)
+    return await service.get_tenant_assignments(current_user.tenant_id, skip, limit)
 
 
 @router.post("", response_model=AssignmentResponse)
 async def create_assignment(
-    tenant_id: int = Query(...),
-    created_by: int = Query(...),
-    assignment: AssignmentCreate = None,
+    assignment: AssignmentCreate,
+    current_user: User = Depends(require_instructor),
     session: AsyncSession = Depends(get_session),
 ):
-    """Create new assignment."""
+    """Create new assignment.
+
+    Security: Requires instructor/admin role. Tenant and creator derived from JWT.
+    """
     service = AssignmentService(session)
-    db_assignment = await service.create_assignment(tenant_id, created_by, assignment)
+    db_assignment = await service.create_assignment(
+        current_user.tenant_id, current_user.id, assignment
+    )
     await session.commit()
     await session.refresh(db_assignment)
     return db_assignment
@@ -52,13 +80,24 @@ async def create_assignment(
 @router.get("/{assignment_id}", response_model=AssignmentResponse)
 async def get_assignment(
     assignment_id: int,
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Get assignment details."""
+    """Get assignment details.
+
+    Security: Requires authentication. Tenant isolation enforced.
+    """
     service = AssignmentService(session)
     assignment = await service.get_assignment(assignment_id)
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
+
+    # Tenant isolation
+    if assignment.tenant_id != current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: assignment belongs to different tenant",
+        )
     return assignment
 
 
@@ -66,10 +105,25 @@ async def get_assignment(
 async def update_assignment(
     assignment_id: int,
     update_data: AssignmentUpdate,
+    current_user: User = Depends(require_instructor),
     session: AsyncSession = Depends(get_session),
 ):
-    """Update assignment."""
+    """Update assignment.
+
+    Security: Requires instructor/admin role. Can only update own tenant's assignments.
+    """
     service = AssignmentService(session)
+
+    # Verify tenant isolation
+    existing = await service.get_assignment(assignment_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    if existing.tenant_id != current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: assignment belongs to different tenant",
+        )
+
     assignment = await service.update_assignment(assignment_id, update_data)
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
@@ -81,10 +135,25 @@ async def update_assignment(
 @router.post("/{assignment_id}/publish", response_model=AssignmentResponse)
 async def publish_assignment(
     assignment_id: int,
+    current_user: User = Depends(require_instructor),
     session: AsyncSession = Depends(get_session),
 ):
-    """Publish assignment."""
+    """Publish assignment.
+
+    Security: Requires instructor/admin role. Can only publish own tenant's assignments.
+    """
     service = AssignmentService(session)
+
+    # Verify tenant isolation
+    existing = await service.get_assignment(assignment_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    if existing.tenant_id != current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: assignment belongs to different tenant",
+        )
+
     assignment = await service.publish_assignment(assignment_id)
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
@@ -96,10 +165,25 @@ async def publish_assignment(
 @router.delete("/{assignment_id}")
 async def delete_assignment(
     assignment_id: int,
+    current_user: User = Depends(require_instructor),
     session: AsyncSession = Depends(get_session),
 ):
-    """Delete assignment."""
+    """Delete assignment.
+
+    Security: Requires instructor/admin role. Can only delete own tenant's assignments.
+    """
     service = AssignmentService(session)
+
+    # Verify tenant isolation
+    existing = await service.get_assignment(assignment_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    if existing.tenant_id != current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: assignment belongs to different tenant",
+        )
+
     success = await service.delete_assignment(assignment_id)
     if not success:
         raise HTTPException(status_code=404, detail="Assignment not found")
@@ -111,20 +195,14 @@ async def delete_assignment(
 async def assign_to_user(
     assignment_id: int,
     target_user_id: int = Query(...),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_instructor),
     session: AsyncSession = Depends(get_session),
 ):
-    """Assign assignment to user (requires instructor role)."""
-    tenant_id = current_user.tenant_id
+    """Assign assignment to user.
 
-    has_instructor_role = any(
-        role.name in ("instructor", "admin") for role in current_user.roles
-    )
-    if not has_instructor_role:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only instructors and admins can assign work",
-        )
+    Security: Requires instructor/admin role. Tenant isolation enforced.
+    """
+    tenant_id = current_user.tenant_id
 
     user_repo = UserRepository(session)
     target_user = await user_repo.get(target_user_id)
@@ -150,8 +228,8 @@ async def assign_to_user(
 
     if assignment.tenant_id != tenant_id:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Assignment not found",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: assignment belongs to different tenant",
         )
 
     service = AssignmentService(session)
@@ -166,20 +244,29 @@ async def assign_to_user(
 @router.post("/{assignment_id}/submit", response_model=UserAssignmentResponse)
 async def submit_assignment(
     assignment_id: int,
-    submission: SubmissionCreate = None,
+    submission: SubmissionRequest = None,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Submit assignment (authenticated user submits their own work)."""
+    """Submit assignment (authenticated user submits their own work).
+
+    Security: User ID derived from JWT. Tenant isolation enforced.
+    """
     user_id = current_user.id
     tenant_id = current_user.tenant_id
 
     assignment_repo = AssignmentRepository(session)
     assignment = await assignment_repo.get(assignment_id)
-    if not assignment or assignment.tenant_id != tenant_id:
+    if not assignment:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Assignment not found",
+        )
+
+    if assignment.tenant_id != tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: assignment belongs to different tenant",
         )
 
     service = AssignmentService(session)
@@ -194,15 +281,30 @@ async def submit_assignment(
 @router.get("/{assignment_id}/submissions", response_model=list[UserAssignmentResponse])
 async def get_submissions(
     assignment_id: int,
-    tenant_id: int = Query(...),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
+    current_user: User = Depends(require_instructor),
     session: AsyncSession = Depends(get_session),
 ):
-    """Get all submissions for assignment."""
+    """Get all submissions for assignment.
+
+    Security: Requires instructor/admin role. Tenant isolation enforced.
+    """
+    # Verify assignment belongs to user's tenant
+    assignment_repo = AssignmentRepository(session)
+    assignment = await assignment_repo.get(assignment_id)
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+
+    if assignment.tenant_id != current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: assignment belongs to different tenant",
+        )
+
     service = AssignmentService(session)
     return await service.get_assignment_submissions(
-        assignment_id, tenant_id, skip, limit
+        assignment_id, current_user.tenant_id, skip, limit
     )
 
 
@@ -211,21 +313,15 @@ async def grade_submission(
     assignment_id: int,
     target_user_id: int,
     grade_data: SubmissionGradeRequest = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_instructor),
     session: AsyncSession = Depends(get_session),
 ):
-    """Grade user submission (requires instructor role)."""
+    """Grade user submission.
+
+    Security: Requires instructor/admin role. Tenant isolation enforced.
+    """
     tenant_id = current_user.tenant_id
     grader_id = current_user.id
-
-    has_instructor_role = any(
-        role.name in ("instructor", "admin") for role in current_user.roles
-    )
-    if not has_instructor_role:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only instructors and admins can grade work",
-        )
 
     user_repo = UserRepository(session)
     target_user = await user_repo.get(target_user_id)
@@ -257,9 +353,25 @@ async def grade_submission(
 @router.get("/{assignment_id}/stats", response_model=AssignmentStatsResponse)
 async def get_stats(
     assignment_id: int,
+    current_user: User = Depends(require_instructor),
     session: AsyncSession = Depends(get_session),
 ):
-    """Get assignment statistics."""
+    """Get assignment statistics.
+
+    Security: Requires instructor/admin role. Tenant isolation enforced.
+    """
+    # Verify assignment belongs to user's tenant
+    assignment_repo = AssignmentRepository(session)
+    assignment = await assignment_repo.get(assignment_id)
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+
+    if assignment.tenant_id != current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: assignment belongs to different tenant",
+        )
+
     service = AssignmentService(session)
     stats = await service.get_assignment_stats(assignment_id)
     if not stats:
@@ -272,3 +384,52 @@ async def get_stats(
         "highest_score": float(stats[3]) if stats[3] else 0.0,
         "lowest_score": float(stats[4]) if stats[4] else 0.0,
     }
+
+
+@router.get("/me/submissions", response_model=list[MyAssignmentSubmissionResponse])
+async def get_my_submissions(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Get authenticated user's assignment submissions with history.
+
+    Security: User identity derived from JWT token. Users can only view their own submissions.
+    """
+    service = AssignmentService(session)
+    return await service.get_user_submission_history(current_user, skip, limit)
+
+
+@router.get("/{assignment_id}/me", response_model=MyAssignmentSubmissionResponse)
+async def get_my_assignment_submission(
+    assignment_id: int,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Get authenticated user's submission for a specific assignment.
+
+    Security: User identity derived from JWT token. Users can only view their own submissions.
+    """
+    assignment_repo = AssignmentRepository(session)
+    assignment = await assignment_repo.get(assignment_id)
+    if not assignment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assignment not found",
+        )
+
+    if assignment.tenant_id != current_user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot access assignment from another tenant",
+        )
+
+    service = AssignmentService(session)
+    result = await service.get_user_assignment_submission(current_user, assignment_id)
+    if not result:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No submission found for this assignment",
+        )
+    return result

@@ -135,7 +135,7 @@ export default function AdminLearningPathsPage() {
                 <div className="relative">
                   <MagnifyingGlassIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary-400" />
                   <Input
-                    placeholder="Search paths..."
+                    placeholder="Search learning paths"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-9 w-64"

@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/stores";
-import { learningService } from "@/services/learningService";
+import { learningService, enrollmentService } from "@/services/learningService";
 import {
   Card,
   CardHeader,
@@ -22,12 +22,12 @@ import {
   ArrowRightIcon,
   PlusIcon,
 } from "@heroicons/react/24/outline";
-import type { LearningPath, EnrolledLearningPath } from "@/types/learning";
+import type { LearningPath, LearningPathEnrollmentWithDetails } from "@/types/learning";
 
 export default function MyLearningPage() {
   const { user } = useAuthStore();
   const [allPaths, setAllPaths] = useState<LearningPath[]>([]);
-  const [enrolledPaths, setEnrolledPaths] = useState<EnrolledLearningPath[]>([]);
+  const [enrolledPaths, setEnrolledPaths] = useState<LearningPathEnrollmentWithDetails[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,9 +38,13 @@ export default function MyLearningPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const paths = await learningService.getLearningPaths(user.tenant_id);
+        // Load all available paths and user's enrolled paths in parallel
+        const [paths, enrollments] = await Promise.all([
+          learningService.getLearningPaths(user.tenant_id),
+          enrollmentService.getMyLearningPathEnrollments(),
+        ]);
         setAllPaths(paths);
-        setEnrolledPaths([]);
+        setEnrolledPaths(enrollments);
       } catch (err) {
         setError("Failed to load learning paths");
         console.error(err);
@@ -119,49 +123,60 @@ export default function MyLearningPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {enrolledPaths.map((path) => (
+              {enrolledPaths.map((enrollment) => (
                 <div
-                  key={path.id}
+                  key={enrollment.id}
                   className="flex items-center justify-between rounded-lg border border-secondary-200 p-4 hover:bg-secondary-50 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <h3 className="font-medium text-secondary-900 truncate">
-                        {path.title}
+                        {enrollment.learning_path_title}
                       </h3>
                       <Badge
                         variant={
-                          path.difficulty_level === "beginner"
+                          enrollment.difficulty_level === "beginner"
                             ? "success"
-                            : path.difficulty_level === "intermediate"
+                            : enrollment.difficulty_level === "intermediate"
                             ? "warning"
                             : "error"
                         }
                       >
-                        {path.difficulty_level}
+                        {enrollment.difficulty_level}
+                      </Badge>
+                      <Badge
+                        variant={
+                          enrollment.status === "completed"
+                            ? "success"
+                            : enrollment.status === "enrolled"
+                            ? "info"
+                            : "default"
+                        }
+                      >
+                        {enrollment.status}
                       </Badge>
                     </div>
                     <p className="text-sm text-secondary-500 mt-1 line-clamp-1">
-                      {path.description}
+                      {enrollment.learning_path_description}
                     </p>
                     <div className="mt-3 flex items-center gap-4">
                       <Progress
-                        value={path.progress_percentage}
+                        value={enrollment.progress_percentage}
                         size="sm"
                         className="max-w-xs"
                       />
                       <span className="text-sm font-medium text-secondary-700">
-                        {path.progress_percentage}%
+                        {enrollment.progress_percentage}%
                       </span>
                     </div>
                     <p className="text-xs text-secondary-400 mt-2">
-                      {path.courses_completed} of {path.total_courses} courses completed
+                      {enrollment.courses_completed} of {enrollment.course_count} courses completed
                     </p>
                   </div>
                   <div className="ml-4 flex items-center gap-2">
-                    <Link href={`${ROUTES.TRAINEE.LEARNING_PATHS}/${path.id}`}>
+                    <Link href={`${ROUTES.TRAINEE.LEARNING_PATHS}/${enrollment.learning_path_id}`}>
                       <Button variant="outline" size="sm">
-                        {path.progress_percentage === 100 ? "Review" : "Continue"}
+                        {enrollment.progress_percentage === 100 ? "Review" : "Continue"}
                         <ArrowRightIcon className="ml-1 h-4 w-4" />
                       </Button>
                     </Link>
@@ -194,7 +209,9 @@ export default function MyLearningPage() {
             </p>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {allPaths.filter(p => p.is_published).map((path) => (
+              {allPaths
+                .filter(p => p.is_published && !enrolledPaths.some(e => e.learning_path_id === p.id))
+                .map((path) => (
                 <div
                   key={path.id}
                   className="rounded-lg border border-secondary-200 p-4 hover:shadow-md transition-shadow"

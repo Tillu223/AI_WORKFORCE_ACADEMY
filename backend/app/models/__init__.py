@@ -14,6 +14,11 @@ from app.models.assessment import Assessment, AssessmentQuestion, UserAssessment
 from app.models.assignment import Assignment, UserAssignment, AssignmentSubmission
 from app.models.chat import ChatSession, ChatMessage
 from app.models.audit import AuditLog
+from app.models.enrollment import CourseEnrollment, LearningPathEnrollment, EnrollmentStatus
+from app.models.progress import LessonProgress
+from app.models.notification import Notification, NotificationPreference, NotificationType, NotificationPriority
+from app.models.mentor import MentorTrainee, MentorFeedback, FeedbackType
+from app.models.support import SupportRequest, SupportRequestStatus, SupportRequestPriority, ALLOWED_TRANSITIONS
 
 __all__ = [
     "User",
@@ -40,4 +45,19 @@ __all__ = [
     "ChatSession",
     "ChatMessage",
     "AuditLog",
+    "CourseEnrollment",
+    "LearningPathEnrollment",
+    "EnrollmentStatus",
+    "LessonProgress",
+    "Notification",
+    "NotificationPreference",
+    "NotificationType",
+    "NotificationPriority",
+    "MentorTrainee",
+    "MentorFeedback",
+    "FeedbackType",
+    "SupportRequest",
+    "SupportRequestStatus",
+    "SupportRequestPriority",
+    "ALLOWED_TRANSITIONS",
 ]

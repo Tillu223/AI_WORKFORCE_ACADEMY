@@ -3,9 +3,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores";
-import { learningService } from "@/services/learningService";
+import { learningService, progressService } from "@/services/learningService";
 import {
   Card,
+  CardHeader,
+  CardTitle,
   CardContent,
   Badge,
   Button,
@@ -20,10 +22,22 @@ import {
   XCircleIcon,
   ArrowRightIcon,
   ArrowLeftIcon as ArrowPrevIcon,
+  ClipboardDocumentListIcon,
 } from "@heroicons/react/24/outline";
-import type { Assessment, AssessmentQuestion, AssessmentResult } from "@/types/learning";
+import type { Assessment, AssessmentQuestion, AssessmentResult, MyAssessmentResult } from "@/types/learning";
 
 type QuizState = "intro" | "in_progress" | "submitted" | "results";
+
+function formatDate(dateString: string | null): string {
+  if (!dateString) return "N/A";
+  return new Date(dateString).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function AssessmentTakePage() {
   const params = useParams();
@@ -39,6 +53,7 @@ export default function AssessmentTakePage() {
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [attemptHistory, setAttemptHistory] = useState<MyAssessmentResult | null>(null);
 
   const assessmentId = Number(params.id);
 
@@ -53,8 +68,12 @@ export default function AssessmentTakePage() {
       setIsLoading(true);
       setError(null);
       try {
-        const data = await learningService.getAssessment(assessmentId);
+        const [data, history] = await Promise.all([
+          learningService.getAssessment(assessmentId),
+          progressService.getMyAssessmentHistory(assessmentId).catch(() => null),
+        ]);
         setAssessment(data);
+        setAttemptHistory(history);
         if (data.time_limit_minutes) {
           setTimeRemaining(data.time_limit_minutes * 60);
         }
@@ -81,6 +100,9 @@ export default function AssessmentTakePage() {
       });
       setResult(submissionResult);
       setQuizState("results");
+      // Refresh attempt history
+      const history = await progressService.getMyAssessmentHistory(assessment.id).catch(() => null);
+      setAttemptHistory(history);
     } catch (err) {
       setError("Failed to submit assessment. Please try again.");
       console.error(err);
@@ -459,6 +481,60 @@ export default function AssessmentTakePage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Attempt History */}
+      {attemptHistory && attemptHistory.attempts && attemptHistory.attempts.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ClipboardDocumentListIcon className="h-5 w-5" />
+              Previous Attempts ({attemptHistory.total_attempts} total)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {attemptHistory.is_passed && (
+                <div className="rounded-lg bg-green-50 border border-green-200 p-3 mb-4">
+                  <div className="flex items-center gap-2">
+                    <CheckCircleIcon className="h-5 w-5 text-green-600" />
+                    <span className="text-green-700 font-medium">
+                      You&apos;ve passed this assessment! Best score: {attemptHistory.best_score} ({attemptHistory.best_percentage?.toFixed(0)}%)
+                    </span>
+                  </div>
+                </div>
+              )}
+              {attemptHistory.attempts.map((attempt, index) => (
+                <div
+                  key={index}
+                  className="rounded-lg border border-secondary-200 p-4"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm text-secondary-500">
+                      Attempt {attemptHistory.total_attempts - index} - {formatDate(attempt.completed_at)}
+                    </span>
+                    {attempt.is_passed ? (
+                      <Badge variant="success">Passed</Badge>
+                    ) : (
+                      <Badge variant="error">Not Passed</Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <Progress
+                        value={attempt.percentage}
+                        className="h-2"
+                      />
+                    </div>
+                    <span className="ml-4 text-sm font-medium text-secondary-700">
+                      {attempt.score}/{attempt.max_score} ({attempt.percentage.toFixed(0)}%)
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

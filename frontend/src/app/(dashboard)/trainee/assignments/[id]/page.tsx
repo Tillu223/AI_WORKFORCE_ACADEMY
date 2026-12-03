@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores";
-import { learningService } from "@/services/learningService";
+import { learningService, progressService } from "@/services/learningService";
 import {
   Card,
   CardHeader,
@@ -21,7 +21,7 @@ import {
   CheckCircleIcon,
   PaperAirplaneIcon,
 } from "@heroicons/react/24/outline";
-import type { Assignment, UserSubmission } from "@/types/learning";
+import type { Assignment, UserSubmission, MyAssignmentSubmission } from "@/types/learning";
 
 function formatDate(dateString: string | null): string {
   if (!dateString) return "No deadline";
@@ -60,6 +60,7 @@ export default function AssignmentDetailPage() {
   const { user } = useAuthStore();
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [submission, setSubmission] = useState<UserSubmission | null>(null);
+  const [submissionHistory, setSubmissionHistory] = useState<MyAssignmentSubmission | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,8 +79,12 @@ export default function AssignmentDetailPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const data = await learningService.getAssignment(assignmentId);
+        const [data, history] = await Promise.all([
+          learningService.getAssignment(assignmentId),
+          progressService.getMyAssignmentSubmission(assignmentId).catch(() => null),
+        ]);
         setAssignment(data);
+        setSubmissionHistory(history);
       } catch (err) {
         setError("Failed to load assignment details");
         console.error(err);
@@ -103,6 +108,8 @@ export default function AssignmentDetailPage() {
       });
       setSubmission(result);
       setSubmissionText("");
+      const history = await progressService.getMyAssignmentSubmission(assignment.id).catch(() => null);
+      setSubmissionHistory(history);
     } catch (err) {
       setError("Failed to submit assignment. Please try again.");
       console.error(err);
@@ -144,7 +151,7 @@ export default function AssignmentDetailPage() {
   }
 
   const isOverdue = assignment.due_date && new Date(assignment.due_date) < new Date();
-  const hasSubmitted = submission !== null;
+  const hasSubmitted = submissionHistory?.is_submitted || submission !== null;
 
   return (
     <div className="space-y-6">
@@ -228,32 +235,32 @@ export default function AssignmentDetailPage() {
               <div className="rounded-lg bg-secondary-50 p-4">
                 <p className="text-sm text-secondary-500 mb-2">Submitted on:</p>
                 <p className="text-secondary-700">
-                  {formatDate(submission.submitted_at)}
+                  {formatDate(submissionHistory?.submitted_at || submission?.submitted_at || null)}
                 </p>
               </div>
               <div className="rounded-lg bg-secondary-50 p-4">
                 <p className="text-sm text-secondary-500 mb-2">Your answer:</p>
                 <p className="text-secondary-700 whitespace-pre-wrap">
-                  {submission.submission_text}
+                  {submissionHistory?.submissions?.[0]?.submission_text || submission?.submission_text}
                 </p>
               </div>
-              {submission.is_graded && (
+              {(submissionHistory?.is_graded || submission?.is_graded) && (
                 <div className="rounded-lg bg-green-50 border border-green-200 p-4">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-sm font-medium text-green-800">Grade</p>
                     <p className="text-xl font-bold text-green-700">
-                      {submission.score} / {submission.max_score}
+                      {submissionHistory?.score ?? submission?.score} / {submissionHistory?.max_score ?? submission?.max_score}
                     </p>
                   </div>
-                  {submission.feedback && (
+                  {(submissionHistory?.feedback || submission?.feedback) && (
                     <div className="mt-3 pt-3 border-t border-green-200">
                       <p className="text-sm text-secondary-500 mb-1">Feedback:</p>
-                      <p className="text-secondary-700">{submission.feedback}</p>
+                      <p className="text-secondary-700">{submissionHistory?.feedback || submission?.feedback}</p>
                     </div>
                   )}
                 </div>
               )}
-              {!submission.is_graded && (
+              {!(submissionHistory?.is_graded || submission?.is_graded) && (
                 <div className="rounded-lg bg-yellow-50 border border-yellow-200 p-4 text-yellow-800">
                   Your submission is pending review. You will be notified once it&apos;s graded.
                 </div>
@@ -313,6 +320,38 @@ export default function AssignmentDetailPage() {
                   )}
                 </Button>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Submission History */}
+      {submissionHistory && submissionHistory.submissions && submissionHistory.submissions.length > 1 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ClipboardDocumentListIcon className="h-5 w-5" />
+              Submission History ({submissionHistory.submission_count} total)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {submissionHistory.submissions.slice(1).map((sub, index) => (
+                <div
+                  key={sub.id || index}
+                  className="rounded-lg border border-secondary-200 p-4"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm text-secondary-500">
+                      Submitted: {formatDate(sub.submitted_at)}
+                    </span>
+                    <Badge variant="default">Previous Submission</Badge>
+                  </div>
+                  <p className="text-secondary-700 text-sm line-clamp-2">
+                    {sub.submission_text}
+                  </p>
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>

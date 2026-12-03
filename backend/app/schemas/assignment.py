@@ -93,6 +93,13 @@ class SubmissionCreate(SubmissionBase):
     pass
 
 
+class SubmissionRequest(BaseModel):
+    """Submission request schema (user_id/assignment_id derived from JWT/route)."""
+
+    submission_text: str
+    submission_file_url: Optional[str] = None
+
+
 class SubmissionResponse(SubmissionBase):
     """Submission response schema."""
 

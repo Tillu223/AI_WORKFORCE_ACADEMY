@@ -52,7 +52,7 @@ export function DashboardHeader() {
           </div>
         </div>
 
-        <Button variant="ghost" size="sm" onClick={handleLogout} className="text-secondary-600">
+        <Button variant="ghost" size="sm" onClick={handleLogout} className="text-secondary-600" data-testid="logout-button">
           <ArrowRightOnRectangleIcon className="h-5 w-5" />
           <span className="ml-2 hidden md:inline">Logout</span>
         </Button>

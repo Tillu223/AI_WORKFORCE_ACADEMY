@@ -41,6 +41,11 @@ class LearningPath(Base):
         "User", secondary=user_learning_path
     )
 
+    # New enrollment relationship (Phase 7.9.1)
+    enrollments: Mapped[list["LearningPathEnrollment"]] = relationship(
+        "LearningPathEnrollment", back_populates="learning_path"
+    )
+
     def __repr__(self) -> str:
         return f"<LearningPath(id={self.id}, title={self.title})>"
 
@@ -68,6 +73,11 @@ class Course(Base):
 
     learning_path: Mapped["LearningPath"] = relationship("LearningPath", back_populates="courses")
     modules: Mapped[list["Module"]] = relationship("Module", back_populates="course")
+
+    # Enrollment relationship (Phase 7.9.1)
+    enrollments: Mapped[list["CourseEnrollment"]] = relationship(
+        "CourseEnrollment", back_populates="course"
+    )
 
     def __repr__(self) -> str:
         return f"<Course(id={self.id}, title={self.title})>"

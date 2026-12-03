@@ -4,10 +4,10 @@ import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardContent, Badge, Button, Skeleton } from "@/components/ui";
 import { ExclamationCircleIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { ROUTES } from "@/lib/constants";
-import type { SupportRequest } from "@/types/mentor";
+import type { SupportRequestMentorResponse } from "@/types/mentor";
 
 interface EscalationsSupportProps {
-  supportRequests: SupportRequest[];
+  supportRequests: SupportRequestMentorResponse[];
   isLoading: boolean;
   error?: string | null;
 }
@@ -96,7 +96,7 @@ export function EscalationsSupport({ supportRequests, isLoading, error }: Escala
                 </div>
                 <p className="mt-1 text-sm text-secondary-600">{request.trainee_name}</p>
                 <p className="mt-1 text-sm text-secondary-500 line-clamp-2">
-                  {request.description}
+                  {request.content}
                 </p>
                 <div className="mt-2 flex items-center justify-between">
                   <span className="text-xs text-secondary-400">

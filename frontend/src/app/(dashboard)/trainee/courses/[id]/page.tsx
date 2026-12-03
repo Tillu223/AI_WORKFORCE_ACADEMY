@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/stores";
-import { learningService } from "@/services/learningService";
+import { learningService, progressService } from "@/services/learningService";
 import {
   Card,
   CardHeader,
@@ -13,6 +13,7 @@ import {
   Badge,
   Button,
   Skeleton,
+  Progress,
 } from "@/components/ui";
 import { ROUTES } from "@/lib/constants";
 import {
@@ -21,9 +22,10 @@ import {
   ClockIcon,
   DocumentTextIcon,
   ClipboardDocumentCheckIcon,
-  PlayCircleIcon,
+  CheckCircleIcon,
 } from "@heroicons/react/24/outline";
-import type { Course, Assessment } from "@/types/learning";
+import { CheckCircleIcon as CheckCircleIconSolid } from "@heroicons/react/24/solid";
+import type { Course, Assessment, CourseProgress, LessonProgressWithDetails } from "@/types/learning";
 
 export default function CourseDetailPage() {
   const params = useParams();
@@ -33,6 +35,9 @@ export default function CourseDetailPage() {
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [courseProgress, setCourseProgress] = useState<CourseProgress | null>(null);
+  const [completedLessons, setCompletedLessons] = useState<Set<number>>(new Set());
+  const [togglingLesson, setTogglingLesson] = useState<number | null>(null);
 
   const courseId = Number(params.id);
 
@@ -47,12 +52,22 @@ export default function CourseDetailPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const [courseData, assessmentData] = await Promise.all([
+        const [courseData, assessmentData, progressData] = await Promise.all([
           learningService.getCourse(courseId),
           learningService.getAssessments(courseId),
+          progressService.getCourseProgress(courseId).catch(() => null),
         ]);
         setCourse(courseData);
         setAssessments(assessmentData.filter(a => a.is_published));
+        setCourseProgress(progressData);
+        if (progressData?.lesson_progress) {
+          const completed = new Set<number>(
+            progressData.lesson_progress
+              .filter((l: LessonProgressWithDetails) => l.is_completed)
+              .map((l: LessonProgressWithDetails) => l.lesson_id)
+          );
+          setCompletedLessons(completed);
+        }
       } catch (err) {
         setError("Failed to load course details");
         console.error(err);
@@ -63,6 +78,30 @@ export default function CourseDetailPage() {
 
     loadCourse();
   }, [courseId]);
+
+  const toggleLessonCompletion = async (lessonId: number) => {
+    setTogglingLesson(lessonId);
+    try {
+      const isCompleted = completedLessons.has(lessonId);
+      if (isCompleted) {
+        await progressService.markLessonIncomplete(lessonId);
+        setCompletedLessons((prev) => {
+          const next = new Set(prev);
+          next.delete(lessonId);
+          return next;
+        });
+      } else {
+        await progressService.markLessonComplete(lessonId);
+        setCompletedLessons((prev) => new Set(prev).add(lessonId));
+      }
+      const progressData = await progressService.getCourseProgress(courseId).catch(() => null);
+      setCourseProgress(progressData);
+    } catch (err) {
+      console.error("Failed to toggle lesson completion:", err);
+    } finally {
+      setTogglingLesson(null);
+    }
+  };
 
   if (!user) {
     return (
@@ -128,6 +167,27 @@ export default function CourseDetailPage() {
         </CardContent>
       </Card>
 
+      {/* Course Progress */}
+      {courseProgress && (
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <CheckCircleIcon className="h-5 w-5 text-primary-600" />
+                <span className="font-medium text-secondary-900">Your Progress</span>
+              </div>
+              <span className="text-sm font-medium text-secondary-700">
+                {courseProgress.completed_lessons} / {courseProgress.total_lessons} lessons
+              </span>
+            </div>
+            <Progress value={courseProgress.progress_percentage} className="h-3" />
+            <p className="text-sm text-secondary-500 mt-2">
+              {courseProgress.progress_percentage.toFixed(0)}% complete
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Course Content Notice */}
       <Card>
         <CardHeader>
@@ -161,18 +221,35 @@ export default function CourseDetailPage() {
                       <div className="ml-11 mt-3 space-y-2">
                         {module.lessons
                           .sort((a, b) => a.sequence_order - b.sequence_order)
-                          .map((lesson) => (
-                            <div
-                              key={lesson.id}
-                              className="flex items-center gap-2 text-sm text-secondary-600"
-                            >
-                              <PlayCircleIcon className="h-4 w-4 text-secondary-400" />
-                              <span>{lesson.title}</span>
-                              <span className="text-secondary-400">
-                                ({lesson.duration_minutes} min)
-                              </span>
-                            </div>
-                          ))}
+                          .map((lesson) => {
+                            const isCompleted = completedLessons.has(lesson.id);
+                            const isToggling = togglingLesson === lesson.id;
+                            return (
+                              <div
+                                key={lesson.id}
+                                className="flex items-center gap-2 text-sm"
+                              >
+                                <button
+                                  onClick={() => toggleLessonCompletion(lesson.id)}
+                                  disabled={isToggling}
+                                  className="flex items-center gap-2 hover:bg-secondary-100 rounded px-1 py-0.5 transition-colors disabled:opacity-50"
+                                  title={isCompleted ? "Mark as incomplete" : "Mark as complete"}
+                                >
+                                  {isCompleted ? (
+                                    <CheckCircleIconSolid className="h-5 w-5 text-green-500" />
+                                  ) : (
+                                    <div className="h-5 w-5 rounded-full border-2 border-secondary-300 hover:border-primary-500" />
+                                  )}
+                                  <span className={isCompleted ? "text-secondary-500 line-through" : "text-secondary-700"}>
+                                    {lesson.title}
+                                  </span>
+                                </button>
+                                <span className="text-secondary-400">
+                                  ({lesson.duration_minutes} min)
+                                </span>
+                              </div>
+                            );
+                          })}
                       </div>
                     )}
                   </div>

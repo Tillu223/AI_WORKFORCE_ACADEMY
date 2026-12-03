@@ -58,35 +58,68 @@ export interface PendingAssignmentReview {
   is_late: boolean;
 }
 
+export type FeedbackType = "general" | "progress" | "assignment" | "assessment";
+
 export interface MentorFeedback {
   id: number;
   mentor_id: number;
-  mentor_name: string;
   trainee_id: number;
-  trainee_name: string;
-  feedback_type: "progress" | "recommendation" | "general";
+  tenant_id: number;
+  feedback_type: FeedbackType;
+  subject: string;
   content: string;
   is_private: boolean;
   created_at: string;
+  updated_at: string;
+}
+
+export interface MentorFeedbackResponse extends MentorFeedback {
+  trainee_name: string | null;
 }
 
 export interface MentorFeedbackCreate {
   trainee_id: number;
-  feedback_type: "progress" | "recommendation" | "general";
+  feedback_type: FeedbackType;
+  subject: string;
   content: string;
-  is_private: boolean;
+  is_private?: boolean;
 }
+
+export interface MentorFeedbackUpdate {
+  subject?: string;
+  content?: string;
+  is_private?: boolean;
+}
+
+export type SupportRequestPriority = "low" | "medium" | "high" | "urgent";
+export type SupportRequestStatus = "open" | "in_progress" | "resolved" | "closed";
 
 export interface SupportRequest {
   id: number;
   trainee_id: number;
-  trainee_name: string;
+  mentor_id: number | null;
+  tenant_id: number;
   subject: string;
-  description: string;
-  priority: "low" | "normal" | "high" | "urgent";
-  status: "open" | "in_progress" | "resolved" | "closed";
+  content: string;
+  priority: SupportRequestPriority;
+  status: SupportRequestStatus;
   created_at: string;
+  updated_at: string;
   resolved_at: string | null;
+}
+
+export interface SupportRequestCreate {
+  subject: string;
+  content: string;
+  priority?: SupportRequestPriority;
+}
+
+export interface SupportRequestMentorResponse extends SupportRequest {
+  trainee_name: string | null;
+}
+
+export interface SupportRequestTraineeResponse extends SupportRequest {
+  mentor_name: string | null;
 }
 
 export interface MentorDashboardStats {
@@ -126,4 +159,51 @@ export interface AssignmentSubmissionDetail {
 export interface GradeSubmissionRequest {
   score: number;
   feedback?: string;
+}
+
+// Phase 10D: Admin types for mentor oversight
+export interface MentorOverview {
+  id: number;
+  full_name: string;
+  email: string;
+  avatar_url: string | null;
+  active_trainees: number;
+  feedback_this_month: number;
+  open_support_requests: number;
+  last_active_at: string | null;
+}
+
+export interface TenantInfo {
+  id: number;
+  organization_id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  is_active: boolean;
+  max_users: number;
+  created_at: string;
+}
+
+export interface TenantStats {
+  tenant_id: number;
+  tenant_name: string;
+  total_users: number;
+  active_users: number;
+  total_mentors: number;
+  total_trainees: number;
+  total_courses: number;
+  total_assignments: number;
+}
+
+// Phase 10D: Trainee summary for mentor dashboard
+export interface TraineeSummary {
+  id: number;
+  full_name: string;
+  email: string;
+  avatar_url: string | null;
+  assigned_at: string;
+  courses_enrolled: number;
+  courses_completed: number;
+  assignments_pending: number;
+  last_active_at: string | null;
 }

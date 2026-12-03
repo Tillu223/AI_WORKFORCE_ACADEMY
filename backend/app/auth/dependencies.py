@@ -53,7 +53,7 @@ async def get_current_user(
         )
 
     repo = UserRepository(session)
-    user = await repo.get(user_id)
+    user = await repo.get_with_roles(user_id)
 
     if not user or not user.is_active:
         raise HTTPException(
@@ -74,5 +74,44 @@ async def require_role(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"User does not have {required_role} role",
+        )
+    return current_user
+
+
+def require_mentor(current_user: User = Depends(get_current_user)) -> User:
+    """Verify user has mentor role within their tenant (tenant-scoped)."""
+    if not any(
+        role.name == "mentor" and role.tenant_id == current_user.tenant_id
+        for role in current_user.roles
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Mentor role required",
+        )
+    return current_user
+
+
+def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Verify user has admin role within their tenant (tenant-scoped)."""
+    if not any(
+        role.name == "admin" and role.tenant_id == current_user.tenant_id
+        for role in current_user.roles
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role required",
+        )
+    return current_user
+
+
+def require_trainee(current_user: User = Depends(get_current_user)) -> User:
+    """Verify user has trainee role within their tenant (tenant-scoped)."""
+    if not any(
+        role.name == "trainee" and role.tenant_id == current_user.tenant_id
+        for role in current_user.roles
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Trainee role required",
         )
     return current_user

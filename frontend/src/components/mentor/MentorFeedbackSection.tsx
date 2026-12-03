@@ -4,10 +4,10 @@ import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardContent, Avatar, Button, Skeleton } from "@/components/ui";
 import { ChatBubbleLeftRightIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { ROUTES } from "@/lib/constants";
-import type { MentorFeedback } from "@/types/mentor";
+import type { MentorFeedbackResponse } from "@/types/mentor";
 
 interface MentorFeedbackSectionProps {
-  feedbackHistory: MentorFeedback[];
+  feedbackHistory: MentorFeedbackResponse[];
   isLoading: boolean;
   error?: string | null;
 }
@@ -83,7 +83,7 @@ export function MentorFeedbackSection({ feedbackHistory, isLoading, error }: Men
                 className="flex gap-3 rounded-lg border border-secondary-200 p-3"
               >
                 <Avatar
-                  fallback={feedback.trainee_name}
+                  fallback={feedback.trainee_name ?? undefined}
                   size="sm"
                 />
                 <div className="flex-1 min-w-0">

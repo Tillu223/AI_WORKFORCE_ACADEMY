@@ -166,7 +166,7 @@ async def test_assign_unauthorized_student_cannot_assign(client, setup_data):
         headers=headers,
     )
     assert response.status_code == 403
-    assert "Only instructors and admins" in response.json()["detail"]
+    assert "Instructor or Admin role required" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -196,8 +196,8 @@ async def test_assign_across_tenant_boundary_403(client, setup_data):
 
 
 @pytest.mark.asyncio
-async def test_assign_to_other_tenant_assignment_404(client, setup_data):
-    """Cannot assign other tenant's assignment (404 to avoid leaking)."""
+async def test_assign_to_other_tenant_assignment_403(client, setup_data):
+    """Cannot assign other tenant's assignment (403 Forbidden)."""
     data = setup_data
     token = get_token(data["instructor"].id, data["instructor"].email)
     headers = {"Authorization": f"Bearer {token}"}
@@ -206,8 +206,8 @@ async def test_assign_to_other_tenant_assignment_404(client, setup_data):
         f"/api/v1/assignments/{data['assignment2'].id}/assign?target_user_id={data['student1'].id}",
         headers=headers,
     )
-    assert response.status_code == 404
-    assert "Assignment not found" in response.json()["detail"]
+    assert response.status_code == 403
+    assert "different tenant" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -281,8 +281,6 @@ async def test_submit_other_tenant_assignment_404(client, setup_data):
     headers = {"Authorization": f"Bearer {token}"}
 
     submission_data = {
-        "user_id": data["student1"].id,
-        "assignment_id": data["assignment2"].id,
         "submission_text": "My answer",
     }
     response = client.post(
@@ -290,8 +288,8 @@ async def test_submit_other_tenant_assignment_404(client, setup_data):
         json=submission_data,
         headers=headers,
     )
-    assert response.status_code == 404
-    assert "Assignment not found" in response.json()["detail"]
+    assert response.status_code == 403
+    assert "different tenant" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -334,7 +332,7 @@ async def test_grade_unauthorized_student_403(client, setup_data):
         headers=student_headers,
     )
     assert response.status_code == 403
-    assert "Only instructors and admins" in response.json()["detail"]
+    assert "Instructor or Admin role required" in response.json()["detail"]
 
 
 @pytest.mark.asyncio

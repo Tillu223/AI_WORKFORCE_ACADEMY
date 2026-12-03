@@ -51,6 +51,19 @@ class User(Base):
         "Role", secondary=user_role, back_populates="users"
     )
 
+    # Enrollment relationships (Phase 7.9.1)
+    course_enrollments: Mapped[list["CourseEnrollment"]] = relationship(
+        "CourseEnrollment", back_populates="user"
+    )
+    learning_path_enrollments: Mapped[list["LearningPathEnrollment"]] = relationship(
+        "LearningPathEnrollment", back_populates="user"
+    )
+
+    # Notification relationships (Phase 9D)
+    notifications: Mapped[list["Notification"]] = relationship(
+        "Notification", back_populates="user"
+    )
+
     def __repr__(self) -> str:
         return f"<User(id={self.id}, email={self.email})>"
 

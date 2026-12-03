@@ -117,3 +117,30 @@ class UserAssessmentRepository(BaseRepository[UserAssessment]):
             .limit(limit)
         )
         return result.scalars().all()
+
+    # Phase 7.9.3: Assessment Results History
+    async def get_user_assessment_attempts(
+        self, user_id: int, assessment_id: int
+    ) -> list:
+        """Get all attempts by user for an assessment (for history)."""
+        result = await self.session.execute(
+            select(self.model)
+            .where(self.model.user_id == user_id)
+            .where(self.model.assessment_id == assessment_id)
+            .order_by(self.model.started_at.desc())
+        )
+        return result.scalars().all()
+
+    async def get_user_all_assessments(
+        self, user_id: int, tenant_id: int, skip: int = 0, limit: int = 100
+    ) -> list:
+        """Get all assessment attempts for a user."""
+        result = await self.session.execute(
+            select(self.model)
+            .where(self.model.user_id == user_id)
+            .where(self.model.tenant_id == tenant_id)
+            .order_by(self.model.started_at.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        return result.scalars().all()
