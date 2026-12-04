@@ -36,7 +36,7 @@ export default function CoursesPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const data = await learningService.getCourses(user.tenant_id);
+        const data = await learningService.getAllTenantCourses();
         setCourses(data);
       } catch (err) {
         setError("Failed to load courses");

@@ -113,10 +113,14 @@ test.describe('Authentication - Role-Based Login', () => {
   test('should login trainee and redirect to trainee dashboard', async ({ page }) => {
     const startTime = Date.now();
 
-    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.goto('/login', { waitUntil: 'networkidle' });
 
-    await page.fill('input[type="email"], input[name="email"]', TEST_USERS.trainee.email);
-    await page.fill('input[type="password"]', TEST_USERS.trainee.password);
+    // Use ID selectors and type() for reliable React input handling
+    await page.locator('#email').click();
+    await page.locator('#email').type(TEST_USERS.trainee.email, { delay: 50 });
+    await page.locator('#password').click();
+    await page.locator('#password').type(TEST_USERS.trainee.password, { delay: 50 });
+    await page.waitForTimeout(200);
     await page.click('button[type="submit"]');
 
     try {
@@ -160,10 +164,13 @@ test.describe('Authentication - Role-Based Login', () => {
   test('should login mentor and redirect to mentor dashboard', async ({ page }) => {
     const startTime = Date.now();
 
-    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.goto('/login', { waitUntil: 'networkidle' });
 
-    await page.fill('input[type="email"], input[name="email"]', TEST_USERS.mentor.email);
-    await page.fill('input[type="password"]', TEST_USERS.mentor.password);
+    await page.locator('#email').click();
+    await page.locator('#email').type(TEST_USERS.mentor.email, { delay: 50 });
+    await page.locator('#password').click();
+    await page.locator('#password').type(TEST_USERS.mentor.password, { delay: 50 });
+    await page.waitForTimeout(200);
     await page.click('button[type="submit"]');
 
     try {
@@ -196,10 +203,13 @@ test.describe('Authentication - Role-Based Login', () => {
   test('should login admin and redirect to admin dashboard', async ({ page }) => {
     const startTime = Date.now();
 
-    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.goto('/login', { waitUntil: 'networkidle' });
 
-    await page.fill('input[type="email"], input[name="email"]', TEST_USERS.admin.email);
-    await page.fill('input[type="password"]', TEST_USERS.admin.password);
+    await page.locator('#email').click();
+    await page.locator('#email').type(TEST_USERS.admin.email, { delay: 50 });
+    await page.locator('#password').click();
+    await page.locator('#password').type(TEST_USERS.admin.password, { delay: 50 });
+    await page.waitForTimeout(200);
     await page.click('button[type="submit"]');
 
     try {
@@ -234,9 +244,12 @@ test.describe('Authentication - Session Persistence', () => {
   test('should maintain session after page reload', async ({ page }) => {
     const startTime = Date.now();
 
-    await page.goto('/login', { waitUntil: 'domcontentloaded' });
-    await page.fill('input[type="email"], input[name="email"]', TEST_USERS.trainee.email);
-    await page.fill('input[type="password"]', TEST_USERS.trainee.password);
+    await page.goto('/login', { waitUntil: 'networkidle' });
+    await page.locator('#email').click();
+    await page.locator('#email').type(TEST_USERS.trainee.email, { delay: 50 });
+    await page.locator('#password').click();
+    await page.locator('#password').type(TEST_USERS.trainee.password, { delay: 50 });
+    await page.waitForTimeout(200);
     await page.click('button[type="submit"]');
 
     try {
@@ -274,9 +287,12 @@ test.describe('Authentication - Logout Flow', () => {
   test('should logout and redirect to login', async ({ page }) => {
     const startTime = Date.now();
 
-    await page.goto('/login', { waitUntil: 'domcontentloaded' });
-    await page.fill('input[type="email"], input[name="email"]', TEST_USERS.trainee.email);
-    await page.fill('input[type="password"]', TEST_USERS.trainee.password);
+    await page.goto('/login', { waitUntil: 'networkidle' });
+    await page.locator('#email').click();
+    await page.locator('#email').type(TEST_USERS.trainee.email, { delay: 50 });
+    await page.locator('#password').click();
+    await page.locator('#password').type(TEST_USERS.trainee.password, { delay: 50 });
+    await page.waitForTimeout(200);
     await page.click('button[type="submit"]');
 
     try {

@@ -152,6 +152,12 @@ class CourseService:
         """List courses in a learning path."""
         return await self.course_repo.get_by_path(learning_path_id, skip, limit)
 
+    async def list_courses_by_tenant(
+        self, tenant_id: int, skip: int = 0, limit: int = 100
+    ):
+        """List all courses for a tenant (via learning paths join)."""
+        return await self.course_repo.get_by_tenant(tenant_id, skip, limit)
+
     async def get_published_courses(
         self, learning_path_id: int, skip: int = 0, limit: int = 100
     ):

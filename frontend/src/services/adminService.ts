@@ -146,16 +146,30 @@ export const adminService = {
     }
   },
 
-  async getCourses(learningPathId: number): Promise<AdminCourse[]> {
-    const response = await api.get<Course[]>("/courses", {
-      params: { learning_path_id: learningPathId },
-    });
-    return response.data.map((course) => ({
-      ...course,
-      learning_path_title: "",
-      total_lessons: 0,
-      total_assessments: 0,
-    }));
+  async getCourses(tenantId: number): Promise<AdminCourse[]> {
+    try {
+      // Single API call to fetch all courses for tenant (N+1 fix)
+      const [coursesResponse, pathsResponse] = await Promise.all([
+        api.get<Course[]>("/courses", { params: { all_tenant_courses: true } }),
+        api.get<LearningPath[]>("/learning-paths", { params: { tenant_id: tenantId } }),
+      ]);
+
+      const courses = coursesResponse.data || [];
+      const paths = pathsResponse.data || [];
+
+      // Create lookup map for learning path titles
+      const pathTitleMap = new Map(paths.map((p) => [p.id, p.title]));
+
+      return courses.map((course) => ({
+        ...course,
+        learning_path_title: pathTitleMap.get(course.learning_path_id) || "Unknown",
+        total_lessons: 0,
+        total_assessments: 0,
+      }));
+    } catch (error) {
+      console.warn("adminService.getCourses: Error fetching courses", error);
+      return [];
+    }
   },
 
   // =========================================================================

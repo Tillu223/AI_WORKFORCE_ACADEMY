@@ -12,11 +12,13 @@ export default defineConfig({
   ],
   use: {
     baseURL: 'http://localhost:3000',
-    trace: 'on-first-retry',
-    screenshot: 'off',
-    video: 'off',
+    trace: 'on',
+    screenshot: 'on',
+    video: 'on',
+    headless: false,
     launchOptions: {
       args: ['--disable-gpu'],
+      slowMo: 400,
     },
   },
   projects: [

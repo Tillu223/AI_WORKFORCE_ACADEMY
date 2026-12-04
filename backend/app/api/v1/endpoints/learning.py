@@ -196,19 +196,29 @@ async def enroll_in_learning_path(
 @router.get("/courses", response_model=list[CourseResponse])
 async def list_courses(
     learning_path_id: Optional[int] = Query(None, description="Filter by learning path ID"),
+    all_tenant_courses: Optional[bool] = Query(None, description="Fetch all courses for user's tenant"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """List courses, optionally filtered by learning path.
+    """List courses, optionally filtered by learning path or tenant.
 
-    Security: Requires authentication. Tenant isolation enforced via learning path.
+    Security: Requires authentication. Tenant ID derived from JWT (never client-supplied).
+    - If all_tenant_courses=true: Returns all courses for user's tenant (single query)
+    - If learning_path_id provided: Returns courses for that path (tenant isolation enforced)
+    - Must provide at least one filter
     """
     service = CourseService(session)
 
+    if all_tenant_courses:
+        return await service.list_courses_by_tenant(current_user.tenant_id, skip, limit)
+
     if not learning_path_id:
-        raise HTTPException(status_code=400, detail="learning_path_id is required")
+        raise HTTPException(
+            status_code=400,
+            detail="learning_path_id or all_tenant_courses=true is required"
+        )
 
     # Verify learning path belongs to user's tenant
     lp_service = LearningPathService(session)

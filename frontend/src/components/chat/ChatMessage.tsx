@@ -15,7 +15,11 @@ function formatTime(dateString: string): string {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function renderContent(content: string): React.ReactNode {
+function renderContent(content: string | undefined | null): React.ReactNode {
+  if (!content) {
+    return null;
+  }
+
   const codeBlockRegex = /```(\w+)?\n([\s\S]*?)```/g;
   const inlineCodeRegex = /`([^`]+)`/g;
   let keyIndex = 0;

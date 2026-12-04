@@ -83,6 +83,19 @@ class CourseRepository(BaseRepository[Course]):
         )
         return result.scalars().all()
 
+    async def get_by_tenant(
+        self, tenant_id: int, skip: int = 0, limit: int = 100
+    ):
+        """Get all courses for a tenant via learning paths join."""
+        result = await self.session.execute(
+            select(self.model)
+            .join(LearningPath, self.model.learning_path_id == LearningPath.id)
+            .where(LearningPath.tenant_id == tenant_id)
+            .offset(skip)
+            .limit(limit)
+        )
+        return result.scalars().all()
+
     async def get_with_modules(self, course_id: int):
         """Get course with modules and lessons."""
         result = await self.session.execute(

@@ -14,19 +14,31 @@ async function loginAs(
   password: string
 ): Promise<boolean> {
   try {
-    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.goto('/login', { waitUntil: 'networkidle' });
 
-    await page.waitForSelector('input[type="email"], input[name="email"]', { timeout: 10000 });
+    // Wait for form to be fully rendered
+    await page.waitForSelector('#email', { timeout: 10000 });
 
-    const emailInput = page.locator('input[type="email"], input[name="email"]').first();
-    const passwordInput = page.locator('input[type="password"], input[name="password"]').first();
-    const submitButton = page.locator('button[type="submit"]').first();
+    // Use ID selectors - more reliable with React components
+    const emailInput = page.locator('#email');
+    const passwordInput = page.locator('#password');
+    const submitButton = page.locator('button[type="submit"]');
 
-    await emailInput.fill(email);
-    await passwordInput.fill(password);
+    // Clear and fill to ensure state updates
+    await emailInput.click();
+    await emailInput.fill('');
+    await emailInput.type(email, { delay: 50 });
+
+    await passwordInput.click();
+    await passwordInput.fill('');
+    await passwordInput.type(password, { delay: 50 });
+
+    // Wait a moment for React state to update
+    await page.waitForTimeout(200);
+
     await submitButton.click();
 
-    await page.waitForURL(/\/(trainee|mentor|admin|dashboard)/, { timeout: 15000 });
+    await page.waitForURL(/\/(trainee|mentor|admin|dashboard)/, { timeout: 20000 });
 
     return true;
   } catch (error) {

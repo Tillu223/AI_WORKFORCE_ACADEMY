@@ -59,6 +59,13 @@ export const learningService = {
     return response.data;
   },
 
+  async getAllTenantCourses(): Promise<Course[]> {
+    const response = await api.get<Course[]>("/courses", {
+      params: { all_tenant_courses: true },
+    });
+    return response.data;
+  },
+
   async getCourse(courseId: number): Promise<Course> {
     const response = await api.get<Course>(`/courses/${courseId}`);
     return response.data;
